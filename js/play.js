@@ -104,7 +104,8 @@ function goLive() {
   db.on(`${R}/state`, (v) => {
     const prevKey = state.qkey;
     const prevPhase = state.phase;
-    state = v || { phase: 'lobby' };
+    if (!v) { main.innerHTML = '<div class="center-msg"><div class="result-big">🍔</div><h2>遊戲已結束</h2><p>謝謝你來參加漢堡的周歲趴！</p></div>'; state = {}; return; }
+    state = v;
     if (state.qkey !== prevKey) { myAnswer = null; myResult = null; pendingSlider = null; zzDraft = {}; watchAnswer(); }
     if (state.phase !== prevPhase || state.qkey !== prevKey) setTimeout(render, 60);
   });
