@@ -97,7 +97,11 @@ function renderSetup() {
 async function loadFiles(files) {
   const info = $('#loadInfo');
   const qf = files.find((f) => f.name.toLowerCase() === 'questions.json');
-  if (!qf) { info.innerHTML = '<span class="warn">這個資料夾裡找不到 questions.json</span>'; return; }
+  if (!qf) {
+    const picked = files[0]?.webkitRelativePath?.split('/')[0] || '';
+    info.innerHTML = `<span class="warn">${picked ? `你選的是「${esc(picked)}」（${files.length} 個檔案），` : ''}裡面找不到 questions.json</span><br>請選放照片的「漢堡周歲Party」資料夾本身（不是裡面的 GitHub上傳用-burger-quiz）。也可以按「只選 questions.json」直接挑那個檔案。`;
+    return;
+  }
   try {
     game = JSON.parse(await qf.text());
   } catch (e) {
