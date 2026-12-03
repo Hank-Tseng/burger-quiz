@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "rooms": {
+      "$pin": {
+        ".read": "auth != null",
+        ".write": "auth != null && data.child('hostUid').val() === auth.uid",
+        "hostUid": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 'avatar']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 12 && (!newData.child('wish').exists() || (newData.child('wish').isString() && newData.child('wish').val().length <= 60))"
+          }
+        },
+        "answers": {
+          "$qkey": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('rooms').child($pin).child('state/qkey').val() === $qkey && ((root.child('rooms').child($pin).child('state/phase').val() === 'question' && !data.exists() && now <= root.child('rooms').child($pin).child('state/endsAt').val() + 2000) || root.child('rooms').child($pin).child('state/phase').val() === 'zz-bet')",
+              ".validate": "newData.child('at').val() === now"
+            }
+          }
+        }
+      }
+    }
+  }
+}

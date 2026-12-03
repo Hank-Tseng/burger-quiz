@@ -1,0 +1,7 @@
+# 照片和題庫（含答案）不要上傳到 GitHub
+*.jpg
+*.jpeg
+*.png
+*.heic
+questions.json
+game-data/
