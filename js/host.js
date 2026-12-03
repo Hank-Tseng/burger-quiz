@@ -304,11 +304,21 @@ async function ask(i) {
   curAnswers = {};
   coupleManual = {};
   revealing = false;
+  let sortItems = null;
+  if (q.type === 'sort') {
+    toast('照片準備中…');
+    const ids = q.items.map(() => Math.random().toString(36).slice(2, 7));
+    let shown = [...ids];
+    do { shown.sort(() => Math.random() - 0.5); } while (shown.every((id, k) => id === ids[k]));
+    const st = { correct: ids, shown };
+    localStorage.setItem(`burgerSort-${pin}-${q.key}`, JSON.stringify(st));
+    sortItems = await Promise.all(shown.map(async (id) => ({ id, img: await thumb(q.items[ids.indexOf(id)].photo) })));
+  }
   const pub = {
     key: q.key, type: q.type, text: q.text, options: q.options || null,
     min: q.min ?? null, max: q.max ?? null, step: q.step ?? null, start: q.start ?? null, unit: q.unit || null,
     double: !!q.double, roundTitle: q.roundTitle, qNo: q.inRound + 1, qTotal: q.roundLen, time: q.time || 20,
-    items: q.type === 'zhuazhou' ? q.items.map(({ id, name, emoji, seal, meaning }) => ({ id, name, emoji, seal: !!seal, meaning: meaning || '' })) : null,
+    items: q.type === 'zhuazhou' ? q.items.map(({ id, name, emoji, seal, meaning }) => ({ id, name, emoji, seal: !!seal, meaning: meaning || '' })) : sortItems,
   };
   if (q.type === 'zhuazhou') {
     zzLocal = {};
@@ -317,6 +327,35 @@ async function ask(i) {
   const now = db.now();
   const limit = (q.time || 20) * 1000;
   return setState({ phase: 'question', qi: i, qkey: q.key, startAt: now, endsAt: now + limit }, { question: pub, reveal: null });
+}
+
+// 排序題：產生給手機看的小縮圖（正方形 320px），照片原檔不外傳
+async function thumb(name) {
+  const f = photoFiles.get(name);
+  if (!f) return null;
+  let bmp;
+  try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) { return null; }
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = 320;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320);
+  if (bmp.close) bmp.close();
+  return c.toDataURL('image/jpeg', 0.72);
+}
+
+function getSort(q) {
+  try { return JSON.parse(localStorage.getItem(`burgerSort-${pin}-${q.key}`)); } catch (e) { return null; }
+}
+
+function sortGridHTML(q, order, reveal) {
+  const st = getSort(q);
+  return `<div class="sort-grid">${order.map((id, k) => {
+    const idx = st.correct.indexOf(id);
+    const it = q.items[idx];
+    const u = photoUrl(it.photo);
+    return `<div class="sort-cell"><div class="photo">${u ? `<img class="bg" src="${u}" alt=""><img src="${u}" alt="">` : '缺少照片'}</div>
+      <span class="sort-no">${k + 1}</span>${reveal ? `<span class="sort-label">${esc(it.label || '')}</span>` : ''}</div>`;
+  }).join('')}</div>`;
 }
 
 function headHTML(q) {
@@ -362,12 +401,16 @@ function timerHTML() {
 
 function renderQuestion() {
   const q = flat[state.qi];
+  const isSort = q.type === 'sort';
   const bottom = q.type === 'number'
     ? `<div style="margin-top:1em;display:flex;gap:.8em;align-items:center"><span class="pill" style="font-size:1.3em">🎚️ 用手機滑桿作答：${q.min}–${q.max} ${esc(q.unit || '')}</span></div>`
-    : optsHTML(q, null);
+    : isSort
+      ? '<div style="margin-top:.8em"><span class="pill" style="font-size:1.25em">👆 在手機上拖曳照片，從最小排到最大，排好按「送出」</span></div>'
+      : optsHTML(q, null);
+  const media = isSort ? sortGridHTML(q, getSort(q).shown, false) : mediaHTML(q);
   main.innerHTML = `${headHTML(q)}
     <h2 class="q-text">${esc(q.text)}</h2>
-    <div class="q-body">${mediaHTML(q)}
+    <div class="q-body">${media}
       <div class="q-side">${timerHTML()}<div class="answered-box"><div class="num" id="ansN">0</div><small>人已作答</small></div></div>
     </div>${bottom}`;
   setControls('<button class="btn red" id="stop">提前結束 ⏹</button>', { stop: doReveal });
@@ -399,6 +442,7 @@ async function doReveal() {
   const q = flat[state.qi];
   const answers = (await db.get(`${R}/answers/${q.key}`)) || {};
   const ctx = { players, startAt: state.startAt };
+  if (q.type === 'sort') ctx.correctOrder = getSort(q).correct;
   let hank = null;
   if (q.type === 'couple') {
     ctx.diaAnswer = answers[roles.dia]?.choice ?? coupleManual.dia ?? null;
@@ -415,6 +459,7 @@ async function doReveal() {
     stats: q.options ? optionStats(answers, q.options.length) : null,
     note: q.note || null,
     count: Object.keys(answers).length,
+    top: q.type === 'sort' ? Object.entries(results).filter(([, r]) => r.answered).sort((a, b) => b[1].c - a[1].c || a[1].ms - b[1].ms).slice(0, 5).map(([uid, r]) => ({ uid, c: r.c, pts: r.pts })) : null,
     closest: q.type === 'number' ? Object.entries(results).filter(([, r]) => r.answered).sort((a, b) => a[1].err - b[1].err).slice(0, 5).map(([uid, r]) => ({ uid, value: r.value, pts: r.pts })) : null,
   };
   lastRev = rev;
@@ -434,15 +479,21 @@ function renderReveal() {
   const q = flat[state.qi];
   const rev = lastRev || {};
   let bottom = '';
-  if (q.type === 'number') {
+  let media = null;
+  if (q.type === 'sort') {
+    const n = q.items.length;
+    const list = (rev.top || []).map((c, i) => `<span class="pill">${i === 0 ? '🏆 ' : ''}${esc(players[c.uid]?.avatar || '')} ${esc(players[c.uid]?.name || '?')}：排對 <b class="num">${c.c}/${n}</b> <span class="num" style="color:var(--lettuce-dark)">+${c.pts}</span></span>`).join('');
+    bottom = `<div class="closest-list" style="margin-top:.8em">${list || '<span class="muted">沒有人作答</span>'}</div>`;
+    media = sortGridHTML(q, getSort(q).correct, true);
+  } else if (q.type === 'number') {
     const list = (rev.closest || []).map((c, i) => `<span class="pill">${i === 0 ? '🏆 ' : ''}${esc(players[c.uid]?.avatar || '')} ${esc(players[c.uid]?.name || '?')}：<b class="num">${c.value}</b> <span class="num" style="color:var(--lettuce-dark)">+${c.pts}</span></span>`).join('');
     bottom = `<div class="number-reveal"><div><div class="muted" style="font-weight:700">正確答案</div><div class="big">${q.answer}<span style="font-size:.35em;color:var(--ink-soft)"> ${esc(q.unit || '')}</span></div></div><div class="closest-list">${list || '<span class="muted">沒有人作答</span>'}</div></div>`;
   } else {
     bottom = optsHTML(q, rev);
   }
   main.innerHTML = `${headHTML(q)}
-    <h2 class="q-text">${esc(q.text)}</h2>
-    <div class="q-body">${mediaHTML(q, true)}
+    <h2 class="q-text">${q.type === 'sort' ? '📅 正確順序' : esc(q.text)}</h2>
+    <div class="q-body">${media || mediaHTML(q, true)}
       <div class="q-side"><div class="answered-box"><div class="num">${rev.count ?? 0}</div><small>人作答</small></div>
       ${rev.note ? `<div class="card" style="padding:.8em;font-weight:700;text-align:center">💡 ${esc(rev.note)}</div>` : ''}</div>
     </div>${bottom}`;

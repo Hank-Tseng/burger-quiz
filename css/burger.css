@@ -299,3 +299,18 @@ input, textarea { font-family: inherit; }
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 50; }
 .confetti i { position: absolute; top: -40px; font-size: 1.6rem; animation: fall linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+
+/* 照片排序題 */
+.sort-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(2, 1fr); gap: .6em; }
+.sort-cell { position: relative; min-height: 0; display: flex; }
+.sort-cell .photo { border-width: 4px; }
+.sort-no { position: absolute; top: .3em; left: .3em; z-index: 3; background: var(--patty); color: #fff; font-family: var(--num); font-weight: 700; border-radius: 999px; min-width: 1.7em; height: 1.7em; display: grid; place-items: center; font-size: 1.05em; box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.sort-label { position: absolute; left: .3em; right: .3em; bottom: .35em; z-index: 3; background: rgba(255,255,255,.94); color: var(--ink); border-radius: 10px; padding: .15em .3em; font-weight: 800; font-size: .85em; text-align: center; animation: pop .4s both; }
+.sort-hint { font-size: .9em; color: var(--ink-soft); }
+.p-sort { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45em; touch-action: none; user-select: none; -webkit-user-select: none; }
+.s-item { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 3px 0 rgba(107,58,31,.18); background: #f5e6cc; touch-action: none; cursor: grab; transition: transform .12s; }
+.s-item img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.s-no { position: absolute; top: 4px; left: 4px; background: var(--patty); color: #fff; font-family: var(--num); font-weight: 700; border-radius: 999px; min-width: 1.6em; height: 1.6em; display: grid; place-items: center; font-size: .85rem; pointer-events: none; }
+.s-item.picked { border-color: var(--cheese); transform: scale(.94); box-shadow: 0 0 0 3px var(--cheese-dark); }
+.s-item.s-hole { opacity: .25; }
+.s-ghost { position: fixed; z-index: 100; pointer-events: none; transform: scale(1.08) rotate(-3deg); box-shadow: 0 12px 24px rgba(0,0,0,.25); }

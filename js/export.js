@@ -32,6 +32,7 @@ function answerText(q, a) {
 function correctText(q, rev) {
   if (q.type === 'choice') return `${'ABCD'[q.answer]}. ${q.options[q.answer]}`;
   if (q.type === 'number') return `${q.answer} ${q.unit || ''}`.trim();
+  if (q.type === 'sort') return q.items.map((i) => i.label || i.photo).join(' → ');
   if (q.type === 'couple') return rev?.answer != null ? `Dia：${q.options[rev.answer]}${rev.hank != null ? `／Hank：${q.options[rev.hank]}` : ''}` : '';
   if (q.type === 'zhuazhou') {
     const name = (id) => (id === 'none' ? '拒抓' : q.items.find((i) => i.id === id)?.name || '');
@@ -58,8 +59,8 @@ export function buildExports(room, game, flat) {
       const p = players[uid];
       const a = answers[q.key]?.[uid];
       const r = results[q.key]?.[uid];
-      const status = !a ? '未作答' : q.type === 'number' ? (r?.closest ? '最接近' : '—') : r?.correct ? '答對' : (q.type === 'zhuazhou' ? (r?.pts ? '部分猜中' : '沒猜中') : '答錯');
-      rows.push([q.roundTitle, q.inRound + 1, q.text, ranked.find((x) => x.uid === uid)?.rank, p.name, answerText(q, a), correctText(q, reveals[q.key]), status,
+      const status = !a ? '未作答' : q.type === 'sort' ? (r?.correct ? '全對' : `${r?.c ?? 0} 張正確`) : q.type === 'number' ? (r?.closest ? '最接近' : '—') : r?.correct ? '答對' : (q.type === 'zhuazhou' ? (r?.pts ? '部分猜中' : '沒猜中') : '答錯');
+      rows.push([q.roundTitle, q.inRound + 1, q.text, ranked.find((x) => x.uid === uid)?.rank, p.name, q.type === 'sort' ? (a ? `排對 ${r?.c ?? 0}/${q.items.length} 張` : '') : answerText(q, a), correctText(q, reveals[q.key]), status,
         r?.ms != null && q.type !== 'zhuazhou' ? (r.ms / 1000).toFixed(1) : '', r?.pts ?? 0]);
     }
   }

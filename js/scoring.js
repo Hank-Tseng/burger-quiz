@@ -2,6 +2,7 @@
 // choice：答對 1000 × (1 − 秒數/限時/2)，最低 500；連對第 2 題起 +100，最多 +500；雙倍題 ×2
 // number：最接近者 1000，其餘依誤差遞減，誤差超過 50% 為 0；雙倍題 ×2
 // couple：猜中 Dia 的答案 800；雙倍題 ×2
+// sort：12 張照片排序，排對 c 張得 2000 × c ÷ 12（全對 2000）
 // zhuazhou：第一個猜中 1000 + 2000 ×（1 − 選此物人數 ÷ 總下注人數）；第二個 +500；速度 +300
 
 export function computeResults(q, answers, prevScores, ctx = {}) {
@@ -49,6 +50,17 @@ export function computeResults(q, answers, prevScores, ctx = {}) {
       if (!a || a.choice == null) { results[uid] = { pts: 0, correct: false, answered: false, streak: prevStreak }; continue; }
       const correct = target != null && a.choice === target;
       results[uid] = { pts: correct ? 800 * mult : 0, correct, answered: true, choice: a.choice, ms: (a.at || 0) - (ctx.startAt || 0), streak: prevStreak };
+    }
+  } else if (q.type === 'sort') {
+    // 排序題：每張放對位置算一張，排對越多分數越高（全對 2000 分）
+    const correct = ctx.correctOrder || [];
+    const n = correct.length || 1;
+    for (const uid of uids) {
+      const a = answers[uid];
+      const prevStreak = prevScores[uid]?.streak || 0;
+      if (!a || !Array.isArray(a.order)) { results[uid] = { pts: 0, correct: false, answered: false, c: 0, streak: prevStreak }; continue; }
+      const c = correct.filter((id, k) => a.order[k] === id).length;
+      results[uid] = { pts: Math.round(2000 * c / n) * mult, correct: c === n, answered: true, c, n, ms: (a.at || 0) - (ctx.startAt || 0), streak: prevStreak };
     }
   } else if (q.type === 'zhuazhou') {
     const res = ctx.zz || {};

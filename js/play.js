@@ -24,6 +24,83 @@ let ansUnsub = null;
 let resUnsub = null;
 let pendingSlider = null;
 let zzDraft = {};
+let sortOrder = null;
+let sortCleanup = null;
+
+// 照片排序：按住拖曳換位置；或點一張、再點另一張互換
+function enableSort(grid) {
+  if (sortCleanup) sortCleanup();
+  let drag = null;
+  let picked = null;
+  const renumber = () => $$('.s-item', grid).forEach((el, k) => { el.querySelector('.s-no').textContent = k + 1; });
+  const sync = () => { sortOrder.ids = $$('.s-item', grid).map((el) => el.dataset.id); renumber(); };
+  grid.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.s-item');
+    if (!el) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    drag = { el, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, ghost: null, w: r.width };
+  });
+  const onMove = (e) => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      if (picked) { picked.classList.remove('picked'); picked = null; }
+      const g = drag.el.cloneNode(true);
+      g.classList.add('s-ghost');
+      g.style.width = g.style.height = drag.w + 'px';
+      document.body.appendChild(g);
+      drag.ghost = g;
+      drag.el.classList.add('s-hole');
+    }
+    drag.ghost.style.left = e.clientX - drag.dx + 'px';
+    drag.ghost.style.top = e.clientY - drag.dy + 'px';
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.s-item');
+    if (over && over !== drag.el && grid.contains(over)) {
+      const items = $$('.s-item', grid);
+      const from = items.indexOf(drag.el);
+      const to = items.indexOf(over);
+      grid.insertBefore(drag.el, from < to ? over.nextSibling : over);
+      sync();
+    }
+  };
+  const end = () => {
+    if (!drag) return;
+    if (drag.moved) {
+      drag.ghost?.remove();
+      drag.el.classList.remove('s-hole');
+      if (navigator.vibrate) navigator.vibrate(15);
+    } else if (!picked) {
+      picked = drag.el;
+      picked.classList.add('picked');
+    } else if (picked === drag.el) {
+      picked.classList.remove('picked');
+      picked = null;
+    } else {
+      const a = picked;
+      const b = drag.el;
+      const marker = document.createElement('div');
+      grid.insertBefore(marker, a);
+      grid.insertBefore(a, b);
+      grid.insertBefore(b, marker);
+      marker.remove();
+      a.classList.remove('picked');
+      picked = null;
+      sync();
+    }
+    drag = null;
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  sortCleanup = () => {
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', end);
+    document.removeEventListener('pointercancel', end);
+    $$('.s-ghost').forEach((g) => g.remove());
+  };
+}
 
 try {
   db = await connect();
@@ -161,7 +238,7 @@ function startTimer() {
     if (!el) return;
     const t = timeLeft();
     el.textContent = t > 0 ? `⏱ ${t}` : '時間到';
-    if (t <= 0) { $$('.p-opt, #sendNum').forEach((b) => { b.disabled = true; }); }
+    if (t <= 0) { $$('.p-opt, #sendNum, #sendSort').forEach((b) => { b.disabled = true; }); }
   };
   upd();
   tick = setInterval(upd, 250);
@@ -173,6 +250,11 @@ async function renderQuestion() {
   if (!q) return renderWait('準備中…', '');
   const head = `<div class="p-q-meta"><span>${esc(q.roundTitle)}　第 ${q.qNo}/${q.qTotal} 題${q.double ? ' <span class="pill tag-double" style="font-size:.8em">×2</span>' : ''}</span><span class="p-timer" id="ptimer"></span></div>
     <div class="p-q-text">${esc(q.text)}</div>`;
+  if (myAnswer && q.type === 'sort') {
+    main.innerHTML = `${head}<div class="center-msg"><div class="result-big">📸</div><h2>排序已送出！</h2><p>看大螢幕等揭曉…</p></div>`;
+    startTimer();
+    return;
+  }
   if (myAnswer) {
     const txt = q.type === 'number' ? `${myAnswer.value} ${q.unit || ''}` : `${OPTS[myAnswer.choice]?.icon} ${q.options?.[myAnswer.choice] ?? ''}`;
     main.innerHTML = `${head}<div class="center-msg"><div class="result-big">🍔</div><h2>已送出！</h2><p>你的答案：<b>${esc(txt)}</b></p><p>看大螢幕等揭曉…</p></div>`;
@@ -181,6 +263,17 @@ async function renderQuestion() {
   }
   if (timeLeft() <= 0) {
     main.innerHTML = `${head}<div class="center-msg"><div class="result-big">⏰</div><h2>時間到！</h2><p>這題來不及作答，下一題加油！</p></div>`;
+    return;
+  }
+  if (q.type === 'sort') {
+    if (!sortOrder || sortOrder.key !== q.key) sortOrder = { key: q.key, ids: q.items.map((i) => i.id) };
+    const imgs = Object.fromEntries(q.items.map((i) => [i.id, i.img]));
+    main.innerHTML = `${head}<div class="sort-hint">拖曳照片排順序：<b>1 號最小</b>，<b>12 號最大</b>（點兩張也可以互換）</div>
+      <div class="p-sort" id="psort">${sortOrder.ids.map((id, k) => `<div class="s-item" data-id="${esc(id)}"><img src="${imgs[id] || ''}" alt="" draggable="false"><span class="s-no">${k + 1}</span></div>`).join('')}</div>
+      <button class="btn green" id="sendSort" style="font-size:1.15rem">送出排序 ✓</button>`;
+    enableSort($('#psort'));
+    $('#sendSort').onclick = () => submit({ order: sortOrder.ids });
+    startTimer();
     return;
   }
   if (q.type === 'number') {
@@ -207,7 +300,7 @@ async function renderQuestion() {
 
 async function submit(ans) {
   if (timeLeft() <= 0) return;
-  $$('.p-opt, #sendNum').forEach((b) => { b.disabled = true; });
+  $$('.p-opt, #sendNum, #sendSort').forEach((b) => { b.disabled = true; });
   try {
     await db.set(`${R}/answers/${state.qkey}/${db.uid}`, { ...ans, at: db.TS });
     if (navigator.vibrate) navigator.vibrate(30);
@@ -234,6 +327,10 @@ async function renderResult() {
     big = r.closest ? '🏆' : r.pts > 0 ? '👍' : '🥲';
     title = r.closest ? '最接近的就是你！' : r.pts > 0 ? '很接近了！' : '差有點多～';
     sub = `你猜 <b class="num">${r.value}</b>，答案是 <b class="num">${reveal?.answer ?? ''}</b> ${esc(q.unit || '')}`;
+  } else if (q?.type === 'sort') {
+    big = r.correct ? '🏆' : r.c >= r.n / 2 ? '👍' : '🥲';
+    title = r.correct ? '全部排對！太強了！' : `排對 ${r.c} / ${r.n} 張`;
+    sub = '正確順序看大螢幕！';
   } else if (q?.type === 'couple') {
     title = r.correct ? '跟 Dia 心有靈犀！' : '跟 Dia 想的不一樣～';
   } else if (q?.type === 'zhuazhou') {
