@@ -1,10 +1,9 @@
 // 賓客手機頁
 import { connect, isDemo } from './db.js';
-import { AVATARS, OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, itemGlyph, burgerLogo } from './common.js';
+import { AVATARS, OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, avatarImg, itemImg, optImg, mascot, trophyImg, roundName, phrase, confettiBurst } from './common.js';
 
 const main = $('#main');
-$('#logo').innerHTML = burgerLogo(0.42);
-$('#loading').innerHTML = burgerLogo(1.6);
+$('#loading').innerHTML = mascot('happy', 'bounce');
 
 const params = new URLSearchParams(location.search);
 let pin = params.get('pin') || '';
@@ -122,7 +121,7 @@ async function start() {
 }
 
 function renderPinForm(err = '') {
-  main.innerHTML = `<div class="center-msg"><div class="burger-bounce">${burgerLogo(1.8)}</div><h2>漢堡大挑戰</h2>
+  main.innerHTML = `<div class="center-msg">${mascot('happy', 'bounce')}<h2>漢堡大挑戰</h2>
     <div class="card join-form" style="width:100%"><div><label>輸入房間 PIN</label>
     <input id="pin" inputmode="numeric" maxlength="4" placeholder="大螢幕上的 4 位數字" value="${esc(pin)}"></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ''}<button class="btn green" id="go">進入</button></div></div>`;
@@ -131,13 +130,13 @@ function renderPinForm(err = '') {
 
 function renderJoin(err = '') {
   let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
-  main.innerHTML = `<div style="text-align:center"><div class="burger-bounce">${burgerLogo(1.5)}</div><h2 style="margin:.4em 0 0">歡迎來到漢堡的周歲趴！</h2></div>
+  main.innerHTML = `<div class="join-head">${mascot('happy', 'bounce')}<h2>歡迎來到<br>漢堡的周歲趴！</h2></div>
   <div class="card join-form">
     <div><label>你的暱稱</label><input id="name" maxlength="12" placeholder="例如：阿姨小美" autocomplete="nickname"></div>
-    <div><label>選一個漢堡配料當頭像</label><div class="avatar-pick" id="avs">${AVATARS.map((a) => `<button type="button" data-a="${a}" class="${a === av ? 'on' : ''}">${a}</button>`).join('')}</div></div>
+    <div><label>選一個漢堡配料當頭像</label><div class="avatar-pick" id="avs">${AVATARS.map((a) => `<button type="button" data-a="${a}" class="${a === av ? 'on' : ''}">${avatarImg(a)}</button>`).join('')}</div></div>
     <div><label>給漢堡的一句祝福 <span class="hint">（會收進周歲紀念冊，可不填）</span></label><textarea id="wish" maxlength="60" placeholder="漢堡生日快樂！"></textarea></div>
     ${err ? `<div class="err">${esc(err)}</div>` : ''}
-    <button class="btn green" id="join" style="font-size:1.2rem">加入遊戲 🍔</button>
+    <button class="btn green" id="join" style="font-size:1.25rem">加入遊戲</button>
   </div>`;
   $$('#avs button').forEach((b) => { b.onclick = () => { av = b.dataset.a; $$('#avs button').forEach((x) => x.classList.toggle('on', x === b)); }; });
   $('#join').onclick = async () => {
@@ -162,7 +161,7 @@ function renderJoin(err = '') {
 }
 
 function goLive() {
-  $('#me').innerHTML = `<span style="font-size:1.4em">${esc(me.avatar)}</span><span>${esc(me.name)}</span>`;
+  $('#me').innerHTML = `${avatarImg(me.avatar)}<span>${esc(me.name)}</span>`;
   $('#score').classList.remove('hidden');
   db.onConnection((c) => {
     if (!c) return;
@@ -181,7 +180,7 @@ function goLive() {
   db.on(`${R}/state`, (v) => {
     const prevKey = state.qkey;
     const prevPhase = state.phase;
-    if (!v) { main.innerHTML = '<div class="center-msg"><div class="result-big">🍔</div><h2>遊戲已結束</h2><p>謝謝你來參加漢堡的周歲趴！</p></div>'; state = {}; return; }
+    if (!v) { main.innerHTML = '<div class="center-msg">' + mascot('happy') + '<h2>遊戲已結束</h2><p>謝謝你來參加漢堡的周歲趴！</p></div>'; state = {}; return; }
     state = v;
     if (state.qkey !== prevKey) { myAnswer = null; myResult = null; pendingSlider = null; zzDraft = {}; watchAnswer(); }
     if (state.phase !== prevPhase || state.qkey !== prevKey) setTimeout(render, 60);
@@ -205,6 +204,7 @@ function watchAnswer() {
 
 function render() {
   clearInterval(tick);
+  if (!['reveal', 'zz-reveal', 'end'].includes(state.phase)) $$('.confetti').forEach((c) => c.remove());
   const p = state.phase;
   if (p === 'lobby') return renderWait('你已加入！', `等主持人開始遊戲… 目前 ${playerCount} 人`);
   if (p === 'intro') return renderIntro();
@@ -219,14 +219,14 @@ function render() {
 }
 
 function renderWait(title, sub) {
-  main.innerHTML = `<div class="center-msg"><div class="burger-bounce" style="font-size:5rem">${esc(me.avatar)}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>`;
+  main.innerHTML = `<div class="center-msg"><div class="big-av bounce">${avatarImg(me.avatar)}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>`;
 }
 
 function renderIntro() {
-  main.innerHTML = `<div class="center-msg"><div class="burger-bounce">${burgerLogo(2)}</div><h2>${esc(question?.roundTitle || '')}</h2><p>看大螢幕，準備作答！</p></div>`;
+  main.innerHTML = `<div class="center-msg">${mascot('happy', 'bounce')}<h2>${esc(roundName(question?.roundTitle))}</h2><p>看大螢幕，準備作答！</p></div>`;
   // 回合標題存在 roundInfo
   db.get(R + '/roundInfo').then((ri) => {
-    if (ri && state.phase === 'intro') main.innerHTML = `<div class="center-msg"><div class="burger-bounce">${burgerLogo(2)}</div><h2>${esc(ri.title)}</h2><p>${esc(ri.subtitle || '')}</p><p><b>看大螢幕，準備作答！</b></p></div>`;
+    if (ri && state.phase === 'intro') main.innerHTML = `<div class="center-msg">${mascot(['happy', 'wow', 'wow', 'happy', 'win', 'win'][(ri.ri || 0) % 6], 'bounce')}<div class="round-no">第 ${(ri.ri || 0) + 1} 回合</div><h2>${esc(roundName(ri.title))}</h2><p>${esc(ri.subtitle || '')}</p><p><b>看大螢幕，準備作答！</b></p></div>`;
   });
 }
 
@@ -237,7 +237,10 @@ function startTimer() {
     const el = $('#ptimer');
     if (!el) return;
     const t = timeLeft();
-    el.textContent = t > 0 ? `⏱ ${t}` : '時間到';
+    el.querySelector('span').textContent = t;
+    const total = (state.endsAt || 0) - (state.startAt || 0);
+    el.style.setProperty('--p', total > 0 ? Math.max(0, Math.min(1, ((state.endsAt || 0) - db.now()) / total)) : 0);
+    el.classList.toggle('hurry', t <= 5 && t > 0);
     if (t <= 0) { $$('.p-opt, #sendNum, #sendSort').forEach((b) => { b.disabled = true; }); }
   };
   upd();
@@ -248,21 +251,21 @@ async function renderQuestion() {
   if (!question || question.key !== state.qkey) question = await db.get(R + '/question');
   const q = question;
   if (!q) return renderWait('準備中…', '');
-  const head = `<div class="p-q-meta"><span>${esc(q.roundTitle)}　第 ${q.qNo}/${q.qTotal} 題${q.double ? ' <span class="pill tag-double" style="font-size:.8em">×2</span>' : ''}</span><span class="p-timer" id="ptimer"></span></div>
-    <div class="p-q-text">${esc(q.text)}</div>`;
+  const head = `<div class="p-q-meta"><span>${esc(roundName(q.roundTitle))}</span>${q.double ? '<span class="tag-double">雙倍分數</span>' : ''}<span>${q.qNo} / ${q.qTotal}</span></div>
+    <div class="p-q-head"><div class="p-q-text">${phrase(q.text)}</div><div class="p-timer" id="ptimer"><img src="img/disc.webp" alt=""><img class="ring" src="img/disc-ring.webp" alt=""><span></span></div></div>`;
   if (myAnswer && q.type === 'sort') {
-    main.innerHTML = `${head}<div class="center-msg"><div class="result-big">📸</div><h2>排序已送出！</h2><p>看大螢幕等揭曉…</p></div>`;
+    main.innerHTML = `${head}<div class="center-msg">${mascot('happy', 'bounce')}<h2>排序已送出！</h2><p>看大螢幕等揭曉…</p></div>`;
     startTimer();
     return;
   }
   if (myAnswer) {
-    const txt = q.type === 'number' ? `${myAnswer.value} ${q.unit || ''}` : `${OPTS[myAnswer.choice]?.icon} ${q.options?.[myAnswer.choice] ?? ''}`;
-    main.innerHTML = `${head}<div class="center-msg"><div class="result-big">🍔</div><h2>已送出！</h2><p>你的答案：<b>${esc(txt)}</b></p><p>看大螢幕等揭曉…</p></div>`;
+    const txt = q.type === 'number' ? `${myAnswer.value} ${q.unit || ''}` : (q.options?.[myAnswer.choice] ?? '');
+    main.innerHTML = `${head}<div class="center-msg">${q.type === 'number' ? mascot('happy', 'bounce') : `<div class="big-av bounce">${optImg(myAnswer.choice)}</div>`}<h2>已送出！</h2><p>你的答案：<b>${esc(txt)}</b></p><p>看大螢幕等揭曉…</p></div>`;
     startTimer();
     return;
   }
   if (timeLeft() <= 0) {
-    main.innerHTML = `${head}<div class="center-msg"><div class="result-big">⏰</div><h2>時間到！</h2><p>這題來不及作答，下一題加油！</p></div>`;
+    main.innerHTML = `${head}<div class="center-msg">${mascot('sleep')}<h2>時間到！</h2><p>這題來不及作答，下一題加油！</p></div>`;
     return;
   }
   if (q.type === 'sort') {
@@ -270,7 +273,7 @@ async function renderQuestion() {
     const imgs = Object.fromEntries(q.items.map((i) => [i.id, i.img]));
     main.innerHTML = `${head}<div class="sort-hint">拖曳照片排順序：<b>1 號最小</b>，<b>12 號最大</b>（點兩張也可以互換）</div>
       <div class="p-sort" id="psort">${sortOrder.ids.map((id, k) => `<div class="s-item" data-id="${esc(id)}"><img src="${imgs[id] || ''}" alt="" draggable="false"><span class="s-no">${k + 1}</span></div>`).join('')}</div>
-      <button class="btn green" id="sendSort" style="font-size:1.15rem">送出排序 ✓</button>`;
+      <button class="btn green" id="sendSort" style="font-size:1.15rem">送出排序</button>`;
     enableSort($('#psort'));
     $('#sendSort').onclick = () => submit({ order: sortOrder.ids });
     startTimer();
@@ -282,7 +285,7 @@ async function renderQuestion() {
       <div class="val"><span id="nv">${val}</span><span class="unit">${esc(q.unit || '')}</span></div>
       <input type="range" id="rng" min="${q.min}" max="${q.max}" step="${q.step || 1}" value="${val}">
       <div class="range"><span>${q.min}</span><span>${q.max}</span></div>
-      <div class="nudge"><button class="btn ghost" data-d="-1">－</button><button class="btn ghost" data-d="1">＋</button></div>
+      <div class="nudge"><button class="btn white" data-d="-1">－</button><button class="btn white" data-d="1">＋</button></div>
       <button class="btn green" id="sendNum" style="font-size:1.2rem">送出答案</button></div>`;
     const rng = $('#rng');
     const show = () => { pendingSlider = Number(rng.value); $('#nv').textContent = rng.value; };
@@ -292,7 +295,7 @@ async function renderQuestion() {
     $('#sendNum').onclick = () => submit({ value: Number(rng.value) });
   } else {
     const n = q.options.length;
-    main.innerHTML = `${head}<div class="p-opts ${n === 2 ? 'n2' : ''}">${q.options.map((t, k) => `<button class="p-opt ${OPTS[k].cls}" data-k="${k}"><span class="icon">${OPTS[k].icon}</span><span>${esc(t)}</span></button>`).join('')}</div>`;
+    main.innerHTML = `${head}<div class="p-opts ${n === 2 ? 'n2' : ''}">${q.options.map((t, k) => `<button class="p-opt ${OPTS[k].cls}" data-k="${k}">${optImg(k)}<span>${phrase(t)}</span></button>`).join('')}</div>`;
     $$('.p-opt').forEach((b) => { b.onclick = () => submit({ choice: Number(b.dataset.k) }); });
   }
   startTimer();
@@ -317,24 +320,24 @@ async function renderResult() {
   const r = myResult;
   const q = question;
   if (!r || !r.answered) {
-    main.innerHTML = `<div class="center-msg"><div class="result-big">😴</div><h2>這題沒有作答</h2><div class="rank-line">${rankLine()}</div></div>`;
+    main.innerHTML = `<div class="center-msg">${mascot('sleep')}<h2>這題沒有作答</h2><div class="rank-line">${rankLine()}</div></div>`;
     return;
   }
-  let big = r.correct ? '🎉' : '🥲';
+  let big = mascot(r.correct ? 'win' : 'sad', r.correct ? 'bounce' : '');
   let title = r.correct ? '答對了！' : '可惜！';
   let sub = '';
   if (q?.type === 'number') {
-    big = r.closest ? '🏆' : r.pts > 0 ? '👍' : '🥲';
+    big = r.closest ? trophyImg : mascot(r.pts > 0 ? 'happy' : 'sad');
     title = r.closest ? '最接近的就是你！' : r.pts > 0 ? '很接近了！' : '差有點多～';
     sub = `你猜 <b class="num">${r.value}</b>，答案是 <b class="num">${reveal?.answer ?? ''}</b> ${esc(q.unit || '')}`;
   } else if (q?.type === 'sort') {
-    big = r.correct ? '🏆' : r.c >= r.n / 2 ? '👍' : '🥲';
+    big = r.correct ? trophyImg : mascot(r.c >= r.n / 2 ? 'happy' : 'sad');
     title = r.correct ? '全部排對！太強了！' : `排對 ${r.c} / ${r.n} 張`;
     sub = '正確順序看大螢幕！';
   } else if (q?.type === 'couple') {
     title = r.correct ? '跟 Dia 心有靈犀！' : '跟 Dia 想的不一樣～';
   } else if (q?.type === 'zhuazhou') {
-    big = r.hitFirst ? '🎯' : r.pts > 0 ? '👍' : '🥲';
+    big = mascot(r.hitFirst ? 'win' : r.pts > 0 ? 'happy' : 'sad', r.hitFirst ? 'bounce' : '');
     title = r.hitFirst ? '押中了！太神啦！' : r.pts > 0 ? '有猜中一部分！' : '沒押中～';
     const parts = [];
     if (r.hitFirst) parts.push(`第一個 +${r.firstPts}`);
@@ -344,15 +347,15 @@ async function renderResult() {
   } else if (r.correct && r.bonus) {
     sub = `連續答對 ${r.streak} 題，加分 +${r.bonus}`;
   } else if (!r.correct && q?.options && reveal?.answer != null) {
-    sub = `正確答案：${OPTS[reveal.answer]?.icon} ${esc(q.options[reveal.answer])}`;
+    sub = `正確答案：<b>${esc(q.options[reveal.answer])}</b>`;
   }
-  main.innerHTML = `<div class="center-msg"><div class="result-big">${big}</div><h2>${title}</h2>
+  main.innerHTML = `<div class="center-msg">${big}<h2>${title}</h2>
     <div class="result-pts ${r.pts ? 'plus' : 'zero'}">+${r.pts}</div>${sub ? `<p>${sub}</p>` : ''}<div class="rank-line">${rankLine()}</div></div>`;
   if (r.correct && r.pts) burst();
 }
 
 function renderBoard() {
-  main.innerHTML = `<div class="center-msg"><div class="burger-bounce">${burgerLogo(1.8)}</div><h2>排行榜看大螢幕！</h2><div class="rank-line">${rankLine()}</div></div>`;
+  main.innerHTML = `<div class="center-msg">${mascot('wow', 'bounce')}<h2>排行榜看大螢幕！</h2><div class="rank-line">${rankLine()}</div></div>`;
 }
 
 async function renderZZBet() {
@@ -363,15 +366,15 @@ async function renderZZBet() {
     const on = d[key] === it.id;
     const taken = other && d[other] === it.id;
     return `<button data-key="${key}" data-id="${esc(it.id)}" class="${on ? (key === 'first' ? 'on1' : 'on2') : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''}>
-      ${on ? `<span class="b">${key === 'first' ? '第一' : '第二'}</span>` : ''}<span class="em">${itemGlyph(it)}</span>${esc(it.name)}</button>`;
+      ${on ? `<span class="b">${key === 'first' ? '第一' : '第二'}</span>` : ''}<span class="em">${itemImg(it)}</span>${esc(it.name)}</button>`;
   }).join('')}</div>`;
   const saved = myAnswer && myAnswer.first === d.first && myAnswer.second === d.second && myAnswer.speed === d.speed;
-  main.innerHTML = `<div class="p-q-text">🎯 猜猜漢堡會抓到什麼？</div>
+  main.innerHTML = `<div class="p-q-text">猜猜漢堡會抓到什麼？</div>
     <div class="step-title"><span class="n">1</span>第一個抓到的（最高 3000 分）</div>${grid('first', null)}
     <div class="step-title"><span class="n">2</span>第二個抓到的（+500）</div>${grid('second', 'first')}
     <div class="step-title"><span class="n">3</span>多快抓到第一個？（+300）</div>
     <div class="speed-pick">${SPEED.map((s, k) => `<button data-speed="${k}" class="${d.speed === k ? 'on' : ''}">${s}</button>`).join('')}</div>
-    <button class="btn green" id="bet" style="font-size:1.15rem" ${d.first && d.speed != null ? '' : 'disabled'}>${saved ? '已下注 ✓（鎖定前可以改）' : '送出下注'}</button>`;
+    <button class="btn green" id="bet" style="font-size:1.15rem" ${d.first && d.speed != null ? '' : 'disabled'}>${saved ? '已下注（鎖定前可以改）' : '送出下注'}</button>`;
   $$('[data-key]').forEach((b) => {
     b.onclick = () => {
       const k = b.dataset.key;
@@ -392,42 +395,28 @@ function renderZZLive() {
   const item = (id) => q?.items?.find((i) => i.id === id);
   const a = myAnswer;
   const firstNow = zz?.first;
-  let live = '<p>看漢堡抓什麼！👀</p>';
-  if (firstNow === 'none') live = '<h2>漢堡拒抓了！😆</h2>';
+  let live = `${mascot('wow', 'bounce')}<h2>看漢堡抓什麼！</h2>`;
+  if (firstNow === 'none') live = `${mascot('win')}<h2>漢堡拒抓了！</h2>`;
   else if (firstNow) {
     const it = item(firstNow);
-    live = `<h2>漢堡抓到了 ${itemGlyph(it)} ${esc(it?.name || '')}！</h2>${a?.first === firstNow ? '<p style="font-size:1.3em;font-weight:900;color:var(--lettuce-dark)">🎉 你押中了！</p>' : ''}`;
+    live = `<div class="big-av">${itemImg(it)}</div><h2>漢堡抓到了${esc(it?.name || '')}！</h2>${a?.first === firstNow ? '<p class="hit">你押中了！</p>' : ''}`;
   }
   main.innerHTML = `<div class="center-msg">${live}</div>
-    <div class="card my-bet"><b>🔒 你的下注</b>
-      ${a ? `<div class="row"><span>第一個</span><span>${itemGlyph(item(a.first))} ${esc(item(a.first)?.name || '—')}</span></div>
-      <div class="row"><span>第二個</span><span>${a.second ? `${itemGlyph(item(a.second))} ${esc(item(a.second)?.name)}` : '—'}</span></div>
+    <div class="card my-bet"><b>你的下注</b>
+      ${a ? `<div class="row"><span>第一個</span><span>${itemImg(item(a.first))}${esc(item(a.first)?.name || '—')}</span></div>
+      <div class="row"><span>第二個</span><span>${a.second ? `${itemImg(item(a.second))}${esc(item(a.second)?.name)}` : '—'}</span></div>
       <div class="row"><span>速度</span><span>${SPEED[a.speed] ?? '—'}</span></div>` : '<div class="muted">這回合沒有下注</div>'}
     </div>`;
 }
 
 function renderEnd() {
   const top3 = myScore.rank && myScore.rank <= 3;
-  main.innerHTML = `<div class="center-msg"><div class="result-big">${top3 ? ['🥇', '🥈', '🥉'][myScore.rank - 1] : '🍔'}</div>
+  main.innerHTML = `<div class="center-msg">${top3 ? trophyImg : mascot('happy', 'bounce')}
     <h2>${top3 ? '恭喜上台領獎！' : '遊戲結束！'}</h2><div class="rank-line">${rankLine()}</div>
-    <p style="margin-top:1em">謝謝你來參加漢堡的周歲趴 💛</p></div>`;
+    <p style="margin-top:1em">謝謝你來參加漢堡的周歲趴</p></div>`;
   if (top3) burst();
 }
 
-function burst() {
-  const box = document.createElement('div');
-  box.className = 'confetti';
-  const bits = ['🍔', '🎉', '🧀', '🍅', '🥬', '✨'];
-  for (let i = 0; i < 24; i++) {
-    const s = document.createElement('i');
-    s.textContent = bits[i % bits.length];
-    s.style.left = Math.random() * 100 + 'vw';
-    s.style.animationDuration = 1.8 + Math.random() * 1.6 + 's';
-    s.style.animationDelay = Math.random() * 0.6 + 's';
-    box.appendChild(s);
-  }
-  document.body.appendChild(box);
-  setTimeout(() => box.remove(), 4500);
-}
+function burst() { confettiBurst(36); }
 
 if (isDemo) document.title = '漢堡大挑戰（示範模式）';

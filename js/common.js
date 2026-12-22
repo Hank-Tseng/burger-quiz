@@ -19,6 +19,9 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// 讓句子優先在逗號後換行
+export const phrase = (t) => { const a = String(t ?? '').split(/(?<=[，、])/); return a.length > 1 ? a.map((x) => `<span class="ph-seg">${esc(x)}</span>`).join('') : esc(t); };
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const roomPath = (pin) => `rooms/${pin}`;
@@ -45,12 +48,45 @@ export function itemGlyph(item) {
   return esc(item.emoji);
 }
 
-// 漢堡 logo（純 CSS 疊層）
-export const burgerLogo = (size = 1) => `
-<div class="burger-logo" style="--s:${size}">
-  <div class="bl-bun-top"><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="bl-lettuce"></div>
-  <div class="bl-cheese"></div>
-  <div class="bl-patty"></div>
-  <div class="bl-bun-bottom"></div>
-</div>`;
+// 黏土圖片：頭像、抓週物品、選項配料、小漢堡表情
+export const avatarImg = (emoji) => {
+  const i = AVATARS.indexOf(emoji);
+  return i < 0 ? `<span class="av-em">${esc(emoji)}</span>` : `<img class="av-img" src="img/av/${i}.webp" alt="${esc(emoji)}" draggable="false">`;
+};
+const ZZ_IMG = new Set(['astronaut', 'camera', 'abacus', 'magnifier', 'easel', 'gavel', 'brush', 'ingot', 'ruler', 'seal', 'cap', 'sword', 'stethoscope', 'xiaolongbao', 'blocks', 'laptop']);
+export const itemImg = (item) => {
+  if (!item) return '';
+  return ZZ_IMG.has(item.id) ? `<img class="zz-img" src="img/zz/${item.id}.webp" alt="" draggable="false">` : `<span class="av-em">${itemGlyph(item)}</span>`;
+};
+export const optImg = (k) => `<img class="opt-img" src="img/opt/${k}.webp" alt="${OPTS[k].name}" draggable="false">`;
+// mood：happy 開心、win 大笑、wow 驚訝、sad 難過、sleep 睡著
+export const mascot = (mood = 'happy', cls = '') => `<img class="mascot ${cls}" src="img/m-${mood}.webp" alt="" draggable="false">`;
+export const trophyImg = '<img class="trophy" src="img/trophy.webp" alt="" draggable="false">';
+export const roundName = (t) => String(t || '').replace(/^第\s*\d+\s*回合\s*[：:]\s*/, '');
+
+// 把字縮到剛好放得下（el 需有固定寬高）
+export function fitText(el, max, min = 16) {
+  if (!el) return;
+  let s = max;
+  el.style.fontSize = s + 'px';
+  while (s > min && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+    s -= 1;
+    el.style.fontSize = s + 'px';
+  }
+}
+
+export function confettiBurst(n, dur = 1.8) {
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('i');
+    s.innerHTML = i % 3 ? '' : `<img src="img/av/${(i / 3) % 16}.webp" alt="">`;
+    if (i % 3) s.className = 'c' + (i % 5);
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = dur + Math.random() * dur + 's';
+    s.style.animationDelay = Math.random() * dur * 0.5 + 's';
+    box.appendChild(s);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), dur * 2600);
+}

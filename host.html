@@ -4,26 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>漢堡大挑戰｜主控台</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍔</text></svg>">
+  <link rel="icon" type="image/webp" href="img/av/0.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/burger.css">
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/burger.css?v=2">
   <script src="js/vendor/qrcode.js"></script>
 </head>
 <body>
   <div class="host">
-    <div id="demoBanner" class="demo-banner hidden">示範模式：尚未設定 Firebase，只能在這台電腦的分頁之間試玩</div>
-    <header class="host-top">
-      <span id="logo"></span>
-      <h1>漢堡大挑戰</h1>
-      <div class="spacer"></div>
-      <span class="pill hidden" id="countPill">👥 0</span>
-      <span class="pill hidden" id="pinPill">PIN</span>
-    </header>
-    <main class="host-main" id="main"></main>
-    <div class="host-controls" id="controls"></div>
+    <div class="stage" id="stage">
+      <main id="main"></main>
+      <div class="room" id="room"><span class="hidden" id="pinPill">PIN</span><span class="hidden" id="countPill">0 人</span></div>
+      <div class="host-controls" id="controls"></div>
+    </div>
+    <div id="demoBanner" class="demo-banner hidden">示範模式：只能在這台電腦的分頁之間試玩</div>
   </div>
-  <script type="module" src="js/host.js"></script>
+  <script type="module" src="js/host.js?v=2"></script>
 </body>
 </html>

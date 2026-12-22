@@ -18,6 +18,7 @@
 | `index.html` | 首頁（加入／主持人入口） |
 | `host.html` | 主控台，接投影機用 |
 | `play.html` | 賓客手機作答頁 |
+| `img/` | 黏土風格圖片（面板、漢堡、頭像、抓週物品） |
 | `js/config.js` | **要貼上 Firebase 設定的地方** |
 | `database.rules.json` | Firebase 資料庫安全規則 |
 | `questions.json` | 題庫，放在照片資料夾裡，**不要**上傳到 GitHub |
@@ -28,7 +29,7 @@
 
 1. 到 <https://github.com> 註冊或登入。
 2. 右上角 **＋ → New repository**，名稱填 `burger-quiz`，選 **Public**，按 **Create repository**。
-3. 在新的 repository 頁面點 **uploading an existing file**，把這個資料夾裡的所有檔案和資料夾（`css`、`js`、`index.html`、`host.html`、`play.html`、`database.rules.json`、`README.md`）拖進去，按 **Commit changes**。
+3. 在新的 repository 頁面點 **uploading an existing file**，把這個資料夾裡的所有檔案和資料夾（`css`、`img`、`js`、`index.html`、`host.html`、`play.html`、`database.rules.json`、`README.md`）拖進去，按 **Commit changes**。
 4. 到 **Settings → Pages**，Source 選 **Deploy from a branch**，Branch 選 **main**、資料夾 **/ (root)**，按 **Save**。
 5. 等 1–2 分鐘，網址會是 `https://你的帳號.github.io/burger-quiz/`。
 

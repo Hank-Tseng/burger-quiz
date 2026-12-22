@@ -1,12 +1,23 @@
 // 主控台：Hank 的筆電接投影機使用
 import { connect, isDemo } from './db.js';
-import { OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, rankList, speedBucket, itemGlyph, burgerLogo } from './common.js';
+import { OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, rankList, speedBucket, avatarImg, itemImg, mascot, trophyImg, roundName, fitText, phrase, confettiBurst } from './common.js';
 import { computeResults, optionStats } from './scoring.js';
 import { downloadExports } from './export.js';
 
 const main = $('#main');
 const controls = $('#controls');
-$('#logo').innerHTML = burgerLogo(0.6);
+
+// 畫面固定以 1280×720 設計，依視窗大小等比縮放
+const stage = $('#stage');
+const fitStage = () => { stage.style.setProperty('--sc', Math.min(innerWidth / 1280, innerHeight / 720)); };
+addEventListener('resize', fitStage);
+fitStage();
+document.fonts?.ready.then(() => fitAll());
+['bg', 'bun-top', 'bun-bottom', 's0', 's1', 's2', 's3', 'timer', 'ring', 'board', 'm-happy', 'm-wow', 'm-win', 'm-sleep'].forEach((n) => { new Image().src = `img/${n}.webp`; });
+
+function fitAll() {
+  $$('[data-fit]').forEach((el) => { const [a, b] = el.dataset.fit.split(','); fitText(el, Number(a), Number(b)); });
+}
 if (isDemo) $('#demoBanner').classList.remove('hidden');
 
 const db = await connect();
@@ -25,6 +36,7 @@ let awards = {};
 let curAnswers = {};
 let ansUnsub = null;
 let tick = null;
+let cycle = null;
 let revealing = false;
 let coupleManual = {};
 let zzLocal = {};
@@ -64,17 +76,18 @@ function renderSetup() {
   const saved = localStorage.getItem('burgerHostPin');
   main.innerHTML = `
   <div class="setup">
-    <div class="card" style="text-align:center">
-      <div class="burger-bounce">${burgerLogo(1.8)}</div>
-      <h2 style="margin:.5em 0 .2em">漢堡大挑戰 主控台</h2>
+    <div class="setup-side">
+      ${mascot('happy', 'bounce')}
+      <h1>漢堡大挑戰</h1>
       <div class="muted">${isDemo ? '示範模式：資料只存在這台電腦。開新分頁打開大廳上的網址，就能扮演手機玩家試玩。' : '已連線 Firebase，賓客可以用手機加入。'}</div>
     </div>
+    <div class="setup-steps">
     <div class="card step"><div class="step-no">1</div><div style="flex:1">
       <h2>選擇遊戲資料夾</h2>
       <div class="muted">選擇放了 <b>questions.json</b> 和照片的資料夾（例如「漢堡周歲Party」）。照片只在這台電腦讀取並投影，不會上傳。</div>
       <div style="margin-top:.9em;display:flex;gap:.6em;flex-wrap:wrap">
-        <label class="btn file-btn">選擇資料夾<input type="file" id="dir" webkitdirectory multiple></label>
-        <label class="btn ghost file-btn">只選 questions.json<input type="file" id="qfile" accept=".json,application/json"></label>
+        <label class="btn cheese file-btn">選擇資料夾<input type="file" id="dir" webkitdirectory multiple></label>
+        <label class="btn white file-btn">只選 questions.json<input type="file" id="qfile" accept=".json,application/json"></label>
       </div>
       <div id="loadInfo" class="muted" style="margin-top:.9em"></div>
     </div></div>
@@ -82,10 +95,11 @@ function renderSetup() {
       <h2>開房間</h2>
       <div style="display:flex;gap:.6em;flex-wrap:wrap">
         <button class="btn green" id="newRoom" disabled>建立新房間</button>
-        ${saved ? `<button class="btn" id="resume" disabled>接續房間 ${esc(saved)}</button>` : ''}
+        ${saved ? `<button class="btn cheese" id="resume" disabled>接續房間 ${esc(saved)}</button>` : ''}
       </div>
       <div class="muted" style="margin-top:.7em">派對中不小心重新整理也沒關係：重新選資料夾後按「接續房間」，進度和分數都還在。</div>
     </div></div>
+    </div>
   </div>`;
   $('#dir').onchange = (e) => loadFiles([...e.target.files]);
   $('#qfile').onchange = (e) => loadFiles([...e.target.files]);
@@ -180,7 +194,7 @@ function enterRoom(s) {
 
 function updateCount() {
   const n = Object.keys(players).length;
-  $('#countPill').textContent = `👥 ${n} 人`;
+  $('#countPill').textContent = `${n} 人`;
   const pc = $('#pcount');
   if (pc) pc.textContent = n;
 }
@@ -193,8 +207,11 @@ async function setState(s, extra = {}) {
 
 function render() {
   clearInterval(tick);
+  clearInterval(cycle);
   if (ansUnsub) { ansUnsub(); ansUnsub = null; }
   const p = state.phase;
+  main.className = '';
+  document.body.dataset.phase = p;
   if (p === 'lobby') return renderLobby();
   if (p === 'intro') return renderIntro();
   if (p === 'question') return renderQuestion();
@@ -230,34 +247,37 @@ function renderLobby() {
   main.innerHTML = `
   <div class="lobby">
     <div class="card join-card">
-      <div style="font-weight:900;font-size:1.35em">📱 手機掃描加入</div>
+      <div class="join-title">手機掃描加入</div>
       <div class="qr" id="qr"></div>
       <div class="pin-label">房間 PIN</div>
       <div class="pin">${pin}</div>
-      <div class="url">${esc(url)}</div>
     </div>
-    <div class="card players-card">
-      <h2>已加入 <span class="num" id="pcount">0</span><small class="muted" style="font-size:.6em">/ ${MAX_PLAYERS} 人</small></h2>
+    <div class="lobby-side">
+      <h1>漢堡大挑戰</h1>
+      <div class="lobby-count">已加入 <b id="pcount">0</b> / ${MAX_PLAYERS} 人</div>
       <div class="avatar-wall" id="wall"></div>
-      <div class="lobby-hint">點一下頭像，可以把 Dia（媽媽）和 Hank（爸爸）標出來，第 5 回合默契題會用到。</div>
+      <div class="lobby-hint">點頭像標出 Dia 和 Hank，第 5 回合默契題會用到</div>
+      ${mascot('happy', 'lobby-mascot bounce')}
     </div>
   </div>`;
   drawQR($('#qr'), url);
   renderLobbyWall();
   updateCount();
-  setControls('<button class="btn green" id="start" data-primary>開始遊戲 ▶</button>', { start: () => goTo(0) });
+  setControls('<button class="btn green" id="start" data-primary>開始遊戲</button>', { start: () => goTo(0) });
 }
 
 function renderLobbyWall() {
   const wall = $('#wall');
   if (!wall) return;
   const list = Object.entries(players).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+  wall.className = 'avatar-wall ' + (list.length <= 12 ? 'lg' : list.length <= 28 ? 'md' : 'sm');
+  $('.lobby-mascot')?.classList.toggle('hidden', list.length > 6);
   wall.innerHTML = list.map(([uid, p]) => {
     const role = roles.dia === uid ? 'dia' : roles.hank === uid ? 'hank' : '';
     const isNew = !seenChips.has(uid);
     seenChips.add(uid);
     return `<span class="avatar-chip ${isNew ? 'new' : ''} ${role ? 'role-' + role : ''} ${p.online === false ? 'offline' : ''}" data-uid="${esc(uid)}">
-      <span class="av">${esc(p.avatar)}</span>${esc(p.name)}${role ? `<span class="role">${role === 'dia' ? 'Dia' : 'Hank'}</span>` : ''}</span>`;
+      <span class="av">${avatarImg(p.avatar)}</span><span class="nm">${esc(p.name)}</span>${role ? `<span class="role">${role === 'dia' ? 'Dia' : 'Hank'}</span>` : ''}</span>`;
   }).join('');
   $$('.avatar-chip', wall).forEach((el) => { el.onclick = () => cycleRole(el.dataset.uid); });
   updateCount();
@@ -290,13 +310,16 @@ function goTo(i) {
 function renderIntro() {
   const q = flat[state.qi];
   main.innerHTML = `
-  <div class="intro"><div>
-    <div class="burger-bounce">${burgerLogo(2.2)}</div>
-    <div class="round-no">ROUND ${q.ri + 1} / ${game.rounds.length}</div>
-    <h2>${esc(q.roundTitle)}</h2>
-    <p>${esc(q.roundSub)}</p>
-  </div></div>`;
-  setControls('<button class="btn green" id="go" data-primary>開始本回合 ▶</button>', { go: () => ask(state.qi) });
+  <div class="intro">
+    ${mascot(['happy', 'wow', 'wow', 'happy', 'win', 'win'][q.ri % 6], 'bounce')}
+    <div class="intro-text">
+      <div class="round-no">第 ${q.ri + 1} 回合，共 ${game.rounds.length} 回合</div>
+      <h2 data-fit="96,48">${esc(roundName(q.roundTitle))}</h2>
+      <p>${esc(q.roundSub)}</p>
+    </div>
+  </div>`;
+  fitAll();
+  setControls('<button class="btn green" id="go" data-primary>開始本回合</button>', { go: () => ask(state.qi) });
 }
 
 async function ask(i) {
@@ -359,67 +382,88 @@ function sortGridHTML(q, order, reveal) {
 }
 
 function headHTML(q) {
-  return `<div class="q-head">
-    <span class="pill">${esc(q.roundTitle)}</span>
-    <span class="pill">第 ${q.inRound + 1} / ${q.roundLen} 題</span>
-    ${q.double ? '<span class="pill tag-double">雙倍分數 ×2</span>' : ''}
-  </div>`;
+  return `<div class="q-head"><span>第 ${q.ri + 1} 回合　${esc(roundName(q.roundTitle))}</span>
+    ${q.double ? '<span class="tag-double">雙倍分數</span>' : ''}<span class="q-no">${q.inRound + 1} / ${q.roundLen}</span></div>`;
 }
 
+// 照片夾在漢堡裡；沒有照片時由小漢堡出場
 function mediaHTML(q, reveal = false) {
   const names = reveal && q.revealPhotos?.length ? q.revealPhotos : (q.photos || []);
-  if (!names.length) {
-    return `<div class="q-media"><div class="photo" style="background:transparent;border:0;box-shadow:none"><div class="burger-bounce">${burgerLogo(3.2)}</div></div></div>`;
-  }
+  if (!names.length) return `<div class="q-mascot">${mascot('wow', 'bounce')}</div>`;
   const zoom = q.zoom;
-  const grid = q.photoLabels && names.length === 4;
-  return `<div class="q-media ${grid ? 'grid4' : ''}">${names.map((n, k) => {
+  return `<div class="burger" id="burger">
+    <img class="bun-top" src="img/bun-top.webp" alt="">
+    ${names.map((n, k) => {
     const u = photoUrl(n);
-    const lab = q.photoLabels ? `<span class="label ${OPTS[k].cls}">${OPTS[k].key}</span>` : '';
-    if (!u) return `<div class="photo missing">缺少照片<br>${esc(n)}${lab}</div>`;
     const st = zoom && k === 0 ? `style="transform-origin:${zoom.x * 100}% ${zoom.y * 100}%;transform:scale(${zoom.scale})"` : '';
-    return `<div class="photo"><img class="bg" src="${u}" alt=""><img src="${u}" ${st} data-zoom="${zoom && k === 0 ? 1 : 0}" alt="">${lab}</div>`;
-  }).join('')}</div>`;
+    return `<div class="pcard ${k ? '' : 'on'}"><div class="ph">${u ? `<img src="${u}" ${st} data-zoom="${zoom && k === 0 ? 1 : 0}" alt="">` : `<span>缺少照片<br>${esc(n)}</span>`}</div></div>`;
+  }).join('')}
+    <img class="bun-bottom" src="img/bun-bottom.webp" alt=""></div>`;
+}
+
+// 依照片比例調整漢堡高度，照片完整露出不裁切；多張照片輪流播放
+function layoutBurger() {
+  const b = $('#burger');
+  if (!b) return;
+  const cards = $$('.pcard', b);
+  const show = (k) => {
+    const im = $('img', cards[k]);
+    const ratio = im?.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.75;
+    const wide = ratio > 1;
+    const w = Math.min(372, 405 * ratio);
+    const ht = w / ratio;
+    const bottom = wide ? 556 : 578;
+    const top = bottom - ht - 26;
+    cards.forEach((c, i) => c.classList.toggle('on', i === k));
+    Object.assign(cards[k].style, { width: w + 24 + 'px', height: ht + 26 + 'px', top: top + 'px' });
+    b.style.setProperty('--top', top - 155 + 'px');
+    b.style.setProperty('--bottom', bottom - 503 + 'px');
+    b.classList.toggle('wide', wide);
+  };
+  let cur = 0;
+  show(0);
+  cards.forEach((c, k) => { const im = $('img', c); if (im && !im.complete) im.onload = () => { if (k === cur) show(k); }; });
+  if (cards.length > 1) cycle = setInterval(() => { cur = (cur + 1) % cards.length; show(cur); }, 3500);
 }
 
 function optsHTML(q, rev) {
-  return `<div class="opts">${q.options.map((t, k) => {
+  return `<div class="opts ${q.options.length === 2 ? 'two' : ''}">${q.options.map((t, k) => {
     const o = OPTS[k];
     let cls = '';
     if (rev && rev.answer != null) cls = rev.answer === k ? 'right' : 'dim';
-    const hank = rev && q.type === 'couple' && rev.hank === k ? '<span class="pill" style="font-size:.55em;margin-left:.4em">Hank 選這個</span>' : '';
-    const dia = rev && q.type === 'couple' && rev.answer === k ? '<span class="pill" style="font-size:.55em;margin-left:.4em">Dia 選這個</span>' : '';
-    return `<div class="opt ${o.cls} ${cls}"><span class="icon">${o.icon}</span><span class="opt-text">${esc(t)}</span>${dia}${hank}${rev ? `<span class="cnt">${rev.stats?.[k] ?? 0} 人</span>` : ''}</div>`;
+    const who = rev && q.type === 'couple' ? [rev.answer === k ? 'Dia' : '', rev.hank === k ? 'Hank' : ''].filter(Boolean).join('、') : '';
+    return `<div class="opt o${k} ${o.cls} ${cls}"><img src="img/s${k}.webp" alt=""><span class="opt-text" data-fit="42,22"><span>${phrase(t)}</span></span>
+      ${rev ? `<span class="cnt">${rev.stats?.[k] ?? 0} 人</span>` : ''}${who ? `<span class="who">${who} 選這個</span>` : ''}</div>`;
   }).join('')}</div>`;
 }
 
 function timerHTML() {
-  return `<div class="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#fff" stroke="#f3dcb5" stroke-width="10"/>
-    <circle id="tring" cx="50" cy="50" r="44" fill="none" stroke="var(--bun)" stroke-width="10" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg>
-    <span class="t" id="tnum">--</span></div>`;
+  return '<div class="timer" id="timer"><img src="img/timer.webp" alt=""><img class="ring" src="img/ring.webp" alt=""><span class="t" id="tnum">--</span></div>';
 }
 
 function renderQuestion() {
   const q = flat[state.qi];
   const isSort = q.type === 'sort';
-  const bottom = q.type === 'number'
-    ? `<div style="margin-top:1em;display:flex;gap:.8em;align-items:center"><span class="pill" style="font-size:1.3em">🎚️ 用手機滑桿作答：${q.min}–${q.max} ${esc(q.unit || '')}</span></div>`
-    : isSort
-      ? '<div style="margin-top:.8em"><span class="pill" style="font-size:1.25em">👆 在手機上拖曳照片，從最小排到最大，排好按「送出」</span></div>'
-      : optsHTML(q, null);
-  const media = isSort ? sortGridHTML(q, getSort(q).shown, false) : mediaHTML(q);
-  main.innerHTML = `${headHTML(q)}
-    <h2 class="q-text">${esc(q.text)}</h2>
-    <div class="q-body">${media}
-      <div class="q-side">${timerHTML()}<div class="answered-box"><div class="num" id="ansN">0</div><small>人已作答</small></div></div>
-    </div>${bottom}`;
-  setControls('<button class="btn red" id="stop">提前結束 ⏹</button>', { stop: doReveal });
+  const count = `<div class="answered">已作答 <b id="ansN">0</b> / <span id="actN">${activeCount()}</span> 人</div>`;
+  if (isSort) {
+    main.innerHTML = `${headHTML(q)}<h2 class="sort-title">${esc(q.text)}</h2>${sortGridHTML(q, getSort(q).shown, false)}
+      ${timerHTML()}<div class="sort-tip">在手機上拖曳照片，排好按「送出」</div>${count}`;
+    main.className = 'is-sort';
+  } else {
+    main.innerHTML = `${headHTML(q)}${mediaHTML(q)}<h2 class="q-text" data-fit="56,30"><span>${phrase(q.text)}</span></h2>${timerHTML()}
+      ${q.type === 'number' ? `<div class="card num-card"><div>用手機拖動滑桿作答</div><b>${q.min} – ${q.max}</b><div>${esc(q.unit || '')}</div></div>` : optsHTML(q, null)}${count}`;
+    main.className = q.type === 'number' ? 'is-number' : q.options?.length === 2 ? 'is-two' : '';
+  }
+  fitAll();
+  layoutBurger();
+  setControls('<button class="btn white" id="stop">提前結束</button>', { stop: doReveal });
   ansUnsub = db.on(`${R}/answers/${q.key}`, (v) => {
     curAnswers = v || {};
     const n = Object.keys(curAnswers).length;
     const el = $('#ansN');
     if (el) el.textContent = n;
     const act = activeCount();
+    if ($('#actN')) $('#actN').textContent = act;
     if (act > 0 && n >= act && state.phase === 'question') setTimeout(() => { if (state.phase === 'question') doReveal(); }, 900);
   });
   const total = state.endsAt - state.startAt;
@@ -427,8 +471,8 @@ function renderQuestion() {
     const left = Math.max(0, state.endsAt - db.now());
     const tn = $('#tnum');
     if (tn) tn.textContent = Math.ceil(left / 1000);
-    const ring = $('#tring');
-    if (ring) ring.setAttribute('stroke-dashoffset', String(276.5 * (1 - left / total)));
+    const tm = $('#timer');
+    if (tm) { tm.style.setProperty('--p', left / total); tm.classList.toggle('hurry', left <= 5000 && left > 0); }
     if (left <= 0) { clearInterval(tick); doReveal(); }
   };
   step();
@@ -468,9 +512,9 @@ async function doReveal() {
 }
 
 function askCouple(q) {
-  main.insertAdjacentHTML('beforeend', `<div class="card couple-pick" id="cp" style="padding:1em;position:fixed;left:50%;bottom:5em;transform:translateX(-50%);z-index:20">
+  main.insertAdjacentHTML('beforeend', `<div class="card couple-pick" id="cp">
     <b>還沒收到 Dia 的手機作答，請 Dia 直接說出答案，由主控點選：</b>
-    <div class="row">Dia：${q.options.map((t, k) => `<button class="btn ${OPTS[k].cls}" style="background:var(--c);box-shadow:0 4px 0 var(--cd)" data-k="${k}">${esc(t)}</button>`).join('')}</div>
+    <div class="row">Dia：${q.options.map((t, k) => `<button class="btn ${OPTS[k].cls}" data-k="${k}">${esc(t)}</button>`).join('')}</div>
   </div>`);
   $$('#cp [data-k]').forEach((b) => { b.onclick = () => { coupleManual.dia = Number(b.dataset.k); $('#cp').remove(); doReveal(); }; });
 }
@@ -478,30 +522,34 @@ function askCouple(q) {
 function renderReveal() {
   const q = flat[state.qi];
   const rev = lastRev || {};
-  let bottom = '';
-  let media = null;
+  const person = (uid) => `${avatarImg(players[uid]?.avatar)}<span class="nm">${esc(players[uid]?.name || '?')}</span>`;
+  main.className = 'is-reveal';
   if (q.type === 'sort') {
     const n = q.items.length;
-    const list = (rev.top || []).map((c, i) => `<span class="pill">${i === 0 ? '🏆 ' : ''}${esc(players[c.uid]?.avatar || '')} ${esc(players[c.uid]?.name || '?')}：排對 <b class="num">${c.c}/${n}</b> <span class="num" style="color:var(--lettuce-dark)">+${c.pts}</span></span>`).join('');
-    bottom = `<div class="closest-list" style="margin-top:.8em">${list || '<span class="muted">沒有人作答</span>'}</div>`;
-    media = sortGridHTML(q, getSort(q).correct, true);
-  } else if (q.type === 'number') {
-    const list = (rev.closest || []).map((c, i) => `<span class="pill">${i === 0 ? '🏆 ' : ''}${esc(players[c.uid]?.avatar || '')} ${esc(players[c.uid]?.name || '?')}：<b class="num">${c.value}</b> <span class="num" style="color:var(--lettuce-dark)">+${c.pts}</span></span>`).join('');
-    bottom = `<div class="number-reveal"><div><div class="muted" style="font-weight:700">正確答案</div><div class="big">${q.answer}<span style="font-size:.35em;color:var(--ink-soft)"> ${esc(q.unit || '')}</span></div></div><div class="closest-list">${list || '<span class="muted">沒有人作答</span>'}</div></div>`;
+    const list = (rev.top || []).slice(0, 4).map((c) => `<div class="mini">${person(c.uid)}<b>${c.c}/${n}</b><i>+${c.pts}</i></div>`).join('');
+    main.innerHTML = `${headHTML(q)}<h2 class="sort-title">正確順序是這樣！</h2>${sortGridHTML(q, getSort(q).correct, true)}
+      <div class="mini-list row">${list || '<span class="muted">沒有人作答</span>'}</div>`;
+    main.className = 'is-sort is-reveal';
   } else {
-    bottom = optsHTML(q, rev);
+    let body;
+    if (q.type === 'number') {
+      const list = (rev.closest || []).map((c) => `<div class="mini">${person(c.uid)}<b>${c.value}</b><i>+${c.pts}</i></div>`).join('');
+      body = `<div class="card cheese num-answer"><span>正確答案</span><b>${q.answer}</b><span>${esc(q.unit || '')}</span></div>
+        <div class="mini-list">${list || '<span class="muted">沒有人作答</span>'}</div>`;
+    } else {
+      body = optsHTML(q, rev);
+      if (q.options.length === 2) main.className += ' is-two';
+    }
+    main.innerHTML = `${headHTML(q)}${mediaHTML(q, true)}<h2 class="q-text" data-fit="56,30"><span>${phrase(q.text)}</span></h2>${body}
+      ${rev.note ? `<div class="note" data-fit="24,16"><span>${esc(rev.note)}</span></div>` : `<div class="answered">共 <b>${rev.count ?? 0}</b> 人作答</div>`}`;
   }
-  main.innerHTML = `${headHTML(q)}
-    <h2 class="q-text">${q.type === 'sort' ? '📅 正確順序' : esc(q.text)}</h2>
-    <div class="q-body">${media || mediaHTML(q, true)}
-      <div class="q-side"><div class="answered-box"><div class="num">${rev.count ?? 0}</div><small>人作答</small></div>
-      ${rev.note ? `<div class="card" style="padding:.8em;font-weight:700;text-align:center">💡 ${esc(rev.note)}</div>` : ''}</div>
-    </div>${bottom}`;
+  fitAll();
+  layoutBurger();
   // 放大鏡：從特寫拉遠成全圖
   requestAnimationFrame(() => setTimeout(() => $$('img[data-zoom="1"]').forEach((img) => { img.style.transform = 'scale(1)'; }), 400));
   const i = state.qi;
   const lastInRound = i === flat.length - 1 || flat[i + 1].ri !== flat[i].ri;
-  setControls(`<button class="btn ghost" id="board">排行榜</button><button class="btn green" id="next" data-primary>${lastInRound ? '本回合排行榜 ▶' : '下一題 ▶'}</button>`, {
+  setControls(`<button class="btn white" id="board">排行榜</button><button class="btn green" id="next" data-primary>${lastInRound ? '本回合排行榜' : '下一題'}</button>`, {
     board: () => setState({ ...state, phase: 'board', back: 'reveal' }),
     next: () => (lastInRound ? setState({ ...state, phase: 'board' }) : goTo(i + 1)),
   });
@@ -511,31 +559,34 @@ function renderReveal() {
 function renderBoard() {
   const list = rankList(players, scores);
   const top = list.slice(0, 6);
-  const mids = ['lettuce', 'cheese', 'tomato', 'patty'];
-  const cls = (k, n) => (k === 0 ? 'bun-top' : k === n - 1 && n > 1 ? 'bun-bottom' : mids[(k - 1) % 4]);
+  const Y = [212, 287, 363, 440, 524, 613];
+  const mid = state.back === 'reveal';
   main.innerHTML = `<div class="board">
-    <h2>🍔 目前排行榜</h2>
-    ${top.map((p, k) => `<div class="layer ${cls(k, top.length)}" style="animation-delay:${(top.length - k) * 0.12}s">
-      <span class="rk">${p.rank}</span><span class="av">${esc(p.avatar)}</span><span class="nm">${esc(p.name)}</span>
-      ${scores[p.uid]?.last ? `<span class="delta">+${scores[p.uid].last}</span>` : ''}<span class="sc">${p.total.toLocaleString()}</span></div>`).join('')}
-    ${list.length > 6 ? `<div class="muted" style="margin-top:.6em">共 ${list.length} 人參加，其他人的名次請看自己的手機</div>` : ''}
-    ${!list.length ? '<div class="muted">還沒有玩家</div>' : ''}
+    <img class="board-img" src="img/board.webp" alt="">
+    <h2>誰在漢堡<br>最上層？</h2>
+    <p>${mid ? '目前戰況' : `第 ${flat[state.qi].ri + 1} 回合結束`}，前 ${Math.min(6, Math.max(1, list.length))} 名</p>
+    ${top.map((p, k) => `<div class="layer l${k}" style="top:${Y[k]}px;animation-delay:${(top.length - 1 - k) * 0.28 + 0.15}s">
+      <span class="rk">${p.rank}</span><span class="av">${avatarImg(p.avatar)}</span><span class="nm" data-fit="34,18"><span>${esc(p.name)}</span></span>
+      <span class="delta">${scores[p.uid]?.last ? `+${scores[p.uid].last.toLocaleString()}` : ''}</span><span class="sc">${p.total.toLocaleString()}</span></div>`).join('')}
+    ${list.length > 6 ? `<div class="board-more">共 ${list.length} 人參加<br>自己的名次看手機</div>` : ''}
   </div>`;
+  fitAll();
   const i = state.qi;
   if (state.back === 'reveal') {
-    setControls('<button class="btn green" id="back" data-primary>回到題目 ↩</button>', { back: () => setState({ ...state, phase: 'reveal', back: null }) });
+    setControls('<button class="btn green" id="back" data-primary>回到題目</button>', { back: () => setState({ ...state, phase: 'reveal', back: null }) });
     return;
   }
   const isLast = i >= flat.length - 1;
-  setControls(`<button class="btn green" id="next" data-primary>${isLast ? '頒獎 🏆' : '下一回合 ▶'}</button>`, { next: () => goTo(i + 1) });
+  setControls(`<button class="btn green" id="next" data-primary>${isLast ? '頒獎' : '下一回合'}</button>`, { next: () => goTo(i + 1) });
 }
 
 /* ---------------- 抓週 ---------------- */
 function renderZZ(mode) {
   const q = flat[state.qi];
   const items = q.items;
+  main.className = 'is-zz';
   main.innerHTML = `${headHTML(q)}
-    <h2 class="q-text" style="font-size:2em">${mode === 'bet' ? '🎯 開放下注：' : mode === 'live' ? '👶 抓週進行中：' : '🎉 抓週結果：'}${esc(q.text)}</h2>
+    <h2 class="sort-title">${mode === 'bet' ? esc(q.text) : mode === 'live' ? '抓週進行中，漢堡加油！' : '抓週結果揭曉！'}</h2>
     <div class="zz"><div class="zz-grid" id="zzGrid"></div><div class="zz-side" id="zzSide"></div></div>`;
   const drawGrid = () => {
     const counts = {};
@@ -546,10 +597,10 @@ function renderZZ(mode) {
       const isF = zzLocal.first === it.id;
       const isS = zzLocal.second === it.id;
       const dim = mode === 'reveal' && !isF && !isS;
-      const img = it.photo && photoUrl(it.photo) ? `<img src="${photoUrl(it.photo)}" alt="">` : itemGlyph(it);
+      const img = it.photo && photoUrl(it.photo) ? `<img class="zz-img" src="${photoUrl(it.photo)}" alt="">` : itemImg(it);
       return `<div class="zz-item ${mode === 'live' ? 'clickable' : ''} ${isF ? 'first' : ''} ${isS ? 'second' : ''} ${dim ? 'dim' : ''}" data-id="${esc(it.id)}">
-        ${isF ? '<span class="badge">🥇 第一個</span>' : isS ? '<span class="badge">🥈 第二個</span>' : ''}
-        <span class="cnt">${counts[it.id] || 0}</span><span class="em">${img}</span><span class="nm">${esc(it.name)}</span>
+        ${isF ? '<span class="badge">第一個</span>' : isS ? '<span class="badge">第二個</span>' : ''}
+        <span class="cnt">${counts[it.id] ? counts[it.id] + ' 人' : ''}</span><span class="em">${img}</span><span class="nm">${esc(it.name)}</span>
         <span class="bar"><i style="width:${((counts[it.id] || 0) / max) * 100}%"></i></span></div>`;
     }).join('');
     if (mode === 'live') $$('#zzGrid .zz-item').forEach((el) => { el.onclick = () => pickZZ(el.dataset.id); });
@@ -558,17 +609,17 @@ function renderZZ(mode) {
   };
   const side = $('#zzSide');
   if (mode === 'bet') {
-    side.innerHTML = `<div class="card" style="text-align:center"><h3>已下注</h3><div class="num" id="betTotal" style="font-size:3.4em;font-weight:700;color:var(--tomato)">0</div><div class="muted">人</div></div>
-      <div class="card"><h3>怎麼計分？</h3><div class="muted" style="line-height:1.7">押中第一個：1000＋冷門加成，最高 3000 分<br>押中第二個：＋500<br>猜中抓的速度：＋300<br>鎖定前都可以改</div></div>`;
-    setControls('<button class="btn red" id="lock" data-primary>鎖定下注 🔒</button>', { lock: () => setState({ ...state, phase: 'zz-live' }) });
+    side.innerHTML = `<div class="card" style="text-align:center"><h3>已下注</h3><div class="bet-total"><b id="betTotal">0</b> / ${activeCount()} 人</div></div>
+      <div class="card"><h3>怎麼計分？</h3><div class="muted" >押中第一個：1000 分起，越冷門越高，最高 3000<br>押中第二個：+500<br>猜中速度：+300<br>鎖定前都可以改</div></div>`;
+    setControls('<button class="btn green" id="lock" data-primary>鎖定下注</button>', { lock: () => setState({ ...state, phase: 'zz-live' }) });
   } else if (mode === 'live') {
-    side.innerHTML = `<div class="card"><h3>⏱ 抓週計時</h3><div class="stopwatch" id="sw">0.0</div>
-        <div style="display:flex;gap:.4em;justify-content:center;flex-wrap:wrap;margin-top:.4em"><button class="btn green" id="swStart">開始抓週</button><button class="btn ghost" id="swRefuse">拒抓</button></div></div>
+    side.innerHTML = `<div class="card"><h3>抓週計時</h3><div class="stopwatch" id="sw">0.0</div>
+        <div class="sw-btns"><button class="btn green" id="swStart">開始抓週</button><button class="btn tomato" id="swRefuse">拒抓</button></div></div>
       <div class="card"><h3>速度</h3><div class="speed-row" id="speedRow"></div>
-        <div class="muted" style="margin-top:.6em;line-height:1.6">漢堡抓到東西時，點那一格＝第一個，再點另一格＝第二個。點錯可以按「重選」。</div></div>`;
+        <div class="muted" >抓到時點那一格＝第一個，再點另一格＝第二個</div></div>`;
     $('#swStart').onclick = () => { zzLocal.startAt = db.now(); zzSync(); };
     $('#swRefuse').onclick = () => { zzLocal.first = 'none'; zzLocal.second = null; zzLocal.speed = 3; zzLocal.elapsed = null; zzSync(); };
-    setControls('<button class="btn ghost" id="reset">重選</button><button class="btn green" id="pub" data-primary>公布結果 🎉</button>', {
+    setControls('<button class="btn white" id="reset">重選</button><button class="btn green" id="pub" data-primary>公布結果</button>', {
       reset: () => { zzLocal = { startAt: zzLocal.startAt }; zzSync(); },
       pub: publishZZ,
     });
@@ -583,14 +634,12 @@ function renderZZ(mode) {
     const rev = lastRev || {};
     const firstItem = items.find((i) => i.id === rev.first);
     const secondItem = items.find((i) => i.id === rev.second);
-    const winners = (rev.winners || []).map((w) => `<div class="w"><span>${esc(players[w.uid]?.avatar || '')} ${esc(players[w.uid]?.name || '?')}</span><span class="num" style="color:var(--lettuce-dark)">+${w.pts}</span></div>`).join('');
-    side.innerHTML = `<div class="card"><h3>結果</h3>
-        <div style="line-height:1.9;font-weight:700">🥇 第一個：${firstItem ? `${itemGlyph(firstItem)} ${esc(firstItem.name)}（${esc(firstItem.meaning)}）` : '拒抓！'}<br>
-        ${firstItem ? `<span class="muted">${rev.firstCount} / ${rev.total} 人押中，每人 +${rev.firstPts}</span><br>` : ''}
-        🥈 第二個：${secondItem ? `${itemGlyph(secondItem)} ${esc(secondItem.name)}` : '—'}<br>
-        ⏱ 速度：${SPEED[rev.speed] ?? '—'}${rev.elapsed != null ? `（${rev.elapsed.toFixed(1)} 秒）` : ''}</div></div>
-      <div class="card"><h3>得分最高</h3><div class="winners">${winners || '<span class="muted">這次沒有人押中，太難猜了！</span>'}</div></div>`;
-    setControls('<button class="btn green" id="next" data-primary>最終排行榜 ▶</button>', { next: () => setState({ ...state, phase: 'board' }) });
+    const winners = (rev.winners || []).map((w) => `<div class="mini">${avatarImg(players[w.uid]?.avatar)}<span class="nm">${esc(players[w.uid]?.name || '?')}</span><i>+${w.pts}</i></div>`).join('');
+    side.innerHTML = `<div class="card zz-result"><h3>${firstItem ? `第一個：${esc(firstItem.name)}` : '漢堡拒抓！'}</h3>
+        ${firstItem ? `<div class="big-item">${itemImg(firstItem)}</div><div>${esc(firstItem.meaning)}</div><div class="muted">${rev.firstCount} / ${rev.total} 人押中${rev.firstCount ? `，每人 +${rev.firstPts}` : ''}</div>` : ''}
+        <div class="muted">第二個：${secondItem ? esc(secondItem.name) : '—'}<br>速度：${SPEED[rev.speed] ?? '—'}${rev.elapsed != null ? `（${rev.elapsed.toFixed(1)} 秒）` : ''}</div></div>
+      <div class="card"><h3>得分最高</h3><div class="winners">${winners || '<span class="muted">這次沒有人押中</span>'}</div></div>`;
+    setControls('<button class="btn green" id="next" data-primary>最終排行榜</button>', { next: () => setState({ ...state, phase: 'board' }) });
   }
   ansUnsub = db.on(`${R}/answers/${q.key}`, (v) => { curAnswers = v || {}; drawGrid(); });
   drawGrid();
@@ -659,12 +708,12 @@ async function renderEnd(view = 'podium') {
   }
   const fast = Object.entries(speed).filter(([, a]) => a.length >= 3).map(([uid, a]) => ({ uid, avg: a.reduce((x, y) => x + y, 0) / a.length })).sort((a, b) => a.avg - b.avg)[0];
   const best = awards.bestWish ? players[awards.bestWish] : null;
-  const pd = (p, k) => (p ? `<div class="pd p${k}"><div class="av">${esc(p.avatar)}</div><div class="nm">${esc(p.name)}</div><div class="sc">${p.total.toLocaleString()} 分</div><div class="block">${k}</div></div>` : '');
+  const pd = (p, k) => (p ? `<div class="pd p${k}"><div class="av">${avatarImg(p.avatar)}</div><div class="nm">${esc(p.name)}</div><div class="sc">${p.total.toLocaleString()} 分</div><div class="block">${k}</div></div>` : '');
 
   if (view === 'wishes') {
     const ws = Object.entries(players).filter(([, p]) => p.wish);
-    main.innerHTML = `<h2 class="q-text">💌 大家給漢堡的祝福 <small class="muted" style="font-size:.45em">點一張選為「最佳祝福獎」</small></h2>
-      <div class="wish-wall">${ws.map(([uid, p]) => `<div class="card wish ${awards.bestWish === uid ? 'best' : ''}" data-uid="${esc(uid)}"><div class="who">${esc(p.avatar)} ${esc(p.name)}</div><div>${esc(p.wish)}</div></div>`).join('') || '<div class="muted">還沒有人留下祝福</div>'}</div>`;
+    main.innerHTML = `<h2 class="sort-title">大家給漢堡的祝福 <small>點一張選為「最佳祝福獎」</small></h2>
+      <div class="wish-wall">${ws.map(([uid, p]) => `<div class="card wish ${awards.bestWish === uid ? 'best' : ''}" data-uid="${esc(uid)}"><div class="who">${avatarImg(p.avatar)}${esc(p.name)}</div><div>${esc(p.wish)}</div></div>`).join('') || '<div class="muted">還沒有人留下祝福</div>'}</div>`;
     $$('.wish').forEach((el) => {
       el.onclick = async () => { await db.set(R + '/awards/bestWish', el.dataset.uid); awards.bestWish = el.dataset.uid; renderEnd('wishes'); };
     });
@@ -672,14 +721,14 @@ async function renderEnd(view = 'podium') {
     return;
   }
 
-  main.innerHTML = `<div style="text-align:center"><h2 class="q-text" style="margin:0">🏆 漢堡大挑戰 頒獎台</h2></div>
+  main.innerHTML = `<h2 class="end-title">恭喜得獎！</h2>${mascot('win', 'end-mascot bounce')}${trophyImg}
     <div class="podium">${pd(list[1], 2)}${pd(list[0], 1)}${pd(list[2], 3)}</div>
     <div class="awards">
-      <div class="card award"><div class="t">⚡ 最快手</div><div class="v">${fast ? `${esc(players[fast.uid]?.avatar)} ${esc(players[fast.uid]?.name)}` : '—'}</div>${fast ? `<div class="muted num">平均 ${(fast.avg / 1000).toFixed(1)} 秒答對</div>` : ''}</div>
-      <div class="card award"><div class="t">💌 最佳祝福</div><div class="v">${best ? `${esc(best.avatar)} ${esc(best.name)}` : '待主控選出'}</div>${best ? `<div class="muted">${esc(best.wish)}</div>` : ''}</div>
+      <div class="card award"><div class="t">最快手</div><div class="v">${fast ? `${avatarImg(players[fast.uid]?.avatar)}${esc(players[fast.uid]?.name)}` : '—'}</div>${fast ? `<div class="muted num">平均 ${(fast.avg / 1000).toFixed(1)} 秒答對</div>` : ''}</div>
+      <div class="card award"><div class="t">最佳祝福</div><div class="v">${best ? `${avatarImg(best.avatar)}${esc(best.name)}` : '待主控選出'}</div>${best ? `<div class="muted">${esc(best.wish)}</div>` : ''}</div>
     </div>`;
-  confetti();
-  setControls(`<button class="btn ghost" id="clear">清除房間資料</button><button class="btn" id="exp">匯出紀念檔 ⬇</button><button class="btn green" id="wishes" data-primary>祝福牆 💌</button>`, {
+  confettiBurst(70, 2.6);
+  setControls(`<button class="btn white" id="clear">清除房間資料</button><button class="btn cheese" id="exp">匯出紀念檔</button><button class="btn green" id="wishes" data-primary>祝福牆</button>`, {
     wishes: () => renderEnd('wishes'),
     exp: exportNow,
     clear: (e) => {
@@ -687,8 +736,8 @@ async function renderEnd(view = 'podium') {
       if (b.dataset.confirm) { clearRoom(); return; }
       b.dataset.confirm = '1';
       b.textContent = '再按一次：確定刪除（請先匯出）';
-      b.classList.add('red');
-      setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.textContent = '清除房間資料'; b.classList.remove('red'); } }, 5000);
+      b.classList.replace('white', 'tomato');
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.textContent = '清除房間資料'; b.classList.replace('tomato', 'white'); } }, 5000);
     },
   });
 }
@@ -704,22 +753,6 @@ async function clearRoom() {
   localStorage.removeItem('burgerHostPin');
   toast('房間資料已刪除');
   setTimeout(() => location.reload(), 1200);
-}
-
-function confetti() {
-  const box = document.createElement('div');
-  box.className = 'confetti';
-  const bits = ['🍔', '🎉', '🧀', '🍅', '🥬', '✨', '🎈'];
-  for (let i = 0; i < 46; i++) {
-    const s = document.createElement('i');
-    s.textContent = bits[i % bits.length];
-    s.style.left = Math.random() * 100 + 'vw';
-    s.style.animationDuration = 2.6 + Math.random() * 2.4 + 's';
-    s.style.animationDelay = Math.random() * 1.5 + 's';
-    box.appendChild(s);
-  }
-  document.body.appendChild(box);
-  setTimeout(() => box.remove(), 7000);
 }
 
 renderSetup();
