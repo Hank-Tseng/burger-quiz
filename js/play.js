@@ -1,6 +1,7 @@
 // 賓客手機頁
 import { connect, isDemo } from './db.js';
 import { AVATARS, OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, avatarImg, itemImg, optImg, mascot, trophyImg, roundName, phrase, confettiBurst } from './common.js';
+import { createBooth, isLine } from './photo.js?v=3';
 
 const main = $('#main');
 $('#loading').innerHTML = mascot('happy', 'bounce');
@@ -25,6 +26,31 @@ let pendingSlider = null;
 let zzDraft = {};
 let sortOrder = null;
 let sortCleanup = null;
+
+/* ---------------- 相框拍照 ---------------- */
+let booth = null;
+function openPhoto() {
+  // LINE 內建瀏覽器常常不能用相機或存照片，改用手機的瀏覽器開
+  if (isLine) {
+    const u = new URL('photo.html', location.href);
+    u.searchParams.set('pin', pin);
+    u.searchParams.set('openExternalBrowser', '1');
+    location.href = u.toString();
+    return;
+  }
+  if (!booth) {
+    booth = createBooth();
+    db.on(`${R}/stickers`, (v) => booth.setKids(v));
+  }
+  booth.open();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-photo]')) openPhoto(); });
+const photoCard = `<div class="card photo-card"><img src="img/pb/camera.webp" alt=""><div><b>跟漢堡拍張合照</b><button type="button" class="btn green" data-photo>打開相機</button></div></div>`;
+function syncPhoto() {
+  const busy = ['question', 'zz-bet'].includes(state.phase);
+  $('#cam')?.classList.toggle('hidden', busy || !state.phase || ['lobby', 'end'].includes(state.phase));
+  booth?.alert(state.phase === 'question' ? '新題目開始了！' : state.phase === 'zz-bet' ? '抓週下注開始了！' : '');
+}
 
 // 照片排序：按住拖曳換位置；或點一張、再點另一張互換
 function enableSort(grid) {
@@ -183,7 +209,7 @@ function goLive() {
     if (!v) { main.innerHTML = '<div class="center-msg">' + mascot('happy') + '<h2>遊戲已結束</h2><p>謝謝你來參加漢堡的周歲趴！</p></div>'; state = {}; return; }
     state = v;
     if (state.qkey !== prevKey) { myAnswer = null; myResult = null; pendingSlider = null; zzDraft = {}; watchAnswer(); }
-    if (state.phase !== prevPhase || state.qkey !== prevKey) setTimeout(render, 60);
+    if (state.phase !== prevPhase || state.qkey !== prevKey) { setTimeout(render, 60); syncPhoto(); }
   });
   db.on(`${R}/meta`, (v) => { if (!v) main.innerHTML = '<div class="center-msg"><h2>遊戲已結束</h2><p>謝謝你來參加漢堡的周歲趴！</p></div>'; });
 }
@@ -206,7 +232,7 @@ function render() {
   clearInterval(tick);
   if (!['reveal', 'zz-reveal', 'end'].includes(state.phase)) $$('.confetti').forEach((c) => c.remove());
   const p = state.phase;
-  if (p === 'lobby') return renderWait('你已加入！', `等主持人開始遊戲… 目前 ${playerCount} 人`);
+  if (p === 'lobby') return renderWait('你已加入！', `等主持人開始遊戲… 目前 ${playerCount} 人`, true);
   if (p === 'intro') return renderIntro();
   if (p === 'question') return renderQuestion();
   if (p === 'reveal') return renderResult();
@@ -218,8 +244,8 @@ function render() {
   renderWait('準備中…', '');
 }
 
-function renderWait(title, sub) {
-  main.innerHTML = `<div class="center-msg"><div class="big-av bounce">${avatarImg(me.avatar)}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>`;
+function renderWait(title, sub, photo = false) {
+  main.innerHTML = `<div class="center-msg ${photo ? 'with-photo' : ''}"><div class="big-av bounce">${avatarImg(me.avatar)}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p>${photo ? photoCard : ''}</div>`;
 }
 
 function renderIntro() {
@@ -411,9 +437,9 @@ function renderZZLive() {
 
 function renderEnd() {
   const top3 = myScore.rank && myScore.rank <= 3;
-  main.innerHTML = `<div class="center-msg">${top3 ? trophyImg : mascot('happy', 'bounce')}
+  main.innerHTML = `<div class="center-msg with-photo">${top3 ? trophyImg : mascot('happy', 'bounce')}
     <h2>${top3 ? '恭喜上台領獎！' : '遊戲結束！'}</h2><div class="rank-line">${rankLine()}</div>
-    <p style="margin-top:1em">謝謝你來參加漢堡的周歲趴</p></div>`;
+    <p style="margin-top:1em">謝謝你來參加漢堡的周歲趴</p>${photoCard}</div>`;
   if (top3) burst();
 }
 

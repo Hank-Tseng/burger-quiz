@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eda49c">
+  <title>跟漢堡拍張合照</title>
+  <link rel="icon" type="image/webp" href="img/av/0.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/burger.css?v=3">
+</head>
+<body>
+  <div class="play"></div>
+  <script type="module">
+    import { createBooth } from './js/photo.js?v=3';
+    const booth = createBooth({ closable: false });
+    booth.open();
+    // 網址帶房間 PIN 時，拿得到主持人傳來的真人貼圖
+    const pin = new URLSearchParams(location.search).get('pin') || '';
+    if (/^\d{4}$/.test(pin)) {
+      try {
+        const { connect } = await import('./js/db.js');
+        const db = await connect();
+        db.on(`rooms/${pin}/stickers`, (v) => booth.setKids(v));
+      } catch { /* 沒連上也能用黏土貼圖 */ }
+    }
+  </script>
+</body>
+</html>

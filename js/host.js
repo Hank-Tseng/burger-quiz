@@ -25,6 +25,7 @@ const db = await connect();
 let game = null;
 let flat = [];
 const photoFiles = new Map();
+let stickerFiles = []; // 檔名「貼圖_」開頭的真人貼圖，開房間時傳給賓客手機
 const photoUrls = new Map();
 let pin = null;
 let R = '';
@@ -84,7 +85,7 @@ function renderSetup() {
     <div class="setup-steps">
     <div class="card step"><div class="step-no">1</div><div style="flex:1">
       <h2>選擇遊戲資料夾</h2>
-      <div class="muted">選擇放了 <b>questions.json</b> 和照片的資料夾（例如「漢堡周歲Party」）。照片只在這台電腦讀取並投影，不會上傳。</div>
+      <div class="muted">選擇放了 <b>questions.json</b> 和照片的資料夾（「漢堡周歲Party上傳用」）。題目照片只在這台電腦讀取；排序題的小圖和「貼圖_」開頭的貼圖會傳到賓客手機，清除房間時一起刪除。</div>
       <div style="margin-top:.9em;display:flex;gap:.6em;flex-wrap:wrap">
         <label class="btn cheese file-btn">選擇資料夾<input type="file" id="dir" webkitdirectory multiple></label>
         <label class="btn white file-btn">只選 questions.json<input type="file" id="qfile" accept=".json,application/json"></label>
@@ -110,10 +111,12 @@ function renderSetup() {
 
 async function loadFiles(files) {
   const info = $('#loadInfo');
-  const qf = files.find((f) => f.name.toLowerCase() === 'questions.json');
+  const qs = files.filter((f) => f.name.toLowerCase() === 'questions.json');
+  // 選到外層資料夾時，優先用「上傳用」那一份
+  const qf = qs.find((f) => /上傳用\//.test(f.webkitRelativePath || '')) || qs[0];
   if (!qf) {
     const picked = files[0]?.webkitRelativePath?.split('/')[0] || '';
-    info.innerHTML = `<span class="warn">${picked ? `你選的是「${esc(picked)}」（${files.length} 個檔案），` : ''}裡面找不到 questions.json</span><br>請選放照片的「漢堡周歲Party」資料夾本身（不是裡面的 GitHub上傳用-burger-quiz）。也可以按「只選 questions.json」直接挑那個檔案。`;
+    info.innerHTML = `<span class="warn">${picked ? `你選的是「${esc(picked)}」（${files.length} 個檔案），` : ''}裡面找不到 questions.json</span><br>請選「漢堡周歲Party」裡面的「漢堡周歲Party上傳用」資料夾。也可以按「只選 questions.json」直接挑那個檔案。`;
     return;
   }
   try {
@@ -123,10 +126,11 @@ async function loadFiles(files) {
     return;
   }
   for (const f of files) if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) photoFiles.set(f.name, f);
+  stickerFiles = files.filter((f) => /^貼圖_.+\.(png|webp|jpe?g)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
   flat = flatten(game);
   const need = new Set(flat.flatMap((q) => [...(q.photos || []), ...(q.revealPhotos || []), ...(q.items || []).map((i) => i.photo).filter(Boolean)]));
   const missing = [...need].filter((n) => !photoFiles.has(n));
-  info.innerHTML = `<span class="ok">✓ 載入 ${game.rounds.length} 個回合、共 ${flat.length} 題</span>　照片 ${need.size - missing.length}/${need.size} 張`
+  info.innerHTML = `<span class="ok">✓ 載入 ${game.rounds.length} 個回合、共 ${flat.length} 題</span>　照片 ${need.size - missing.length}/${need.size} 張${stickerFiles.length ? `　真人貼圖 ${stickerFiles.length} 張` : ''}`
     + (missing.length ? `<br><span class="warn">缺少照片：${missing.map(esc).join('、')}</span>（會顯示空白框，遊戲照樣進行）` : '');
   $('#newRoom').disabled = false;
   const r = $('#resume');
@@ -169,6 +173,31 @@ async function createRoom() {
   enterRoom({ phase: 'lobby' });
 }
 
+// 真人貼圖縮小後放進房間，賓客打開相框拍照時才下載；清除房間時跟著刪掉
+async function sendStickers() {
+  const list = stickerFiles;
+  if (!list.length || (await db.get(R + '/stickerCount')) === list.length) return;
+  try {
+    await db.remove(R + '/stickers');
+    for (const [i, f] of list.entries()) {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 440 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(bmp, 0, 0, c.width, c.height);
+      const n = f.name.replace(/\.\w+$/, '').replace(/^貼圖_(\d+_)?/, '');
+      await db.set(`${R}/stickers/r${String(i + 1).padStart(2, '0')}`, { n, img: c.toDataURL('image/webp', 0.82) });
+    }
+    await db.set(R + '/stickerCount', list.length);
+  } catch (e) {
+    console.error(e);
+    toast('真人貼圖沒有傳成功，遊戲和其他貼圖不受影響');
+  }
+}
+
 async function resumeRoom(p) {
   const h = await db.get(roomPath(p) + '/hostUid');
   if (h !== db.uid) { toast('這個房間不是由這台電腦建立的，請建立新房間'); return; }
@@ -190,6 +219,7 @@ function enterRoom(s) {
   db.on(R + '/awards', (v) => { awards = v || {}; });
   state = s;
   render();
+  sendStickers();
 }
 
 function updateCount() {

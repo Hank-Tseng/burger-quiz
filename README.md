@@ -21,6 +21,8 @@
 | `img/` | 黏土風格圖片（面板、漢堡、頭像、抓週物品） |
 | `js/config.js` | **要貼上 Firebase 設定的地方** |
 | `database.rules.json` | Firebase 資料庫安全規則 |
+| `photo.html`、`js/photo.js`、`img/pb/` | 相框拍照：13 款相框、24 款黏土貼圖。`photo.html` 可以不進遊戲直接試玩，網址加 `?pin=房間PIN` 會多出真人貼圖 |
+| `貼圖_編號_文字.png` | 真人貼圖，放在照片資料夾裡，**不要**上傳到 GitHub；開房間時傳給賓客手機，清除房間時一起刪除 |
 | `questions.json` | 題庫，放在照片資料夾裡，**不要**上傳到 GitHub |
 
 ---
