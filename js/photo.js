@@ -1,34 +1,13 @@
 // 相框拍照：選相框 → 拍照（或選照片）→ 貼貼圖 → 存到手機。照片只在這支手機處理，不會上傳。
 import { $, $$, esc, sleep } from './common.js';
 
-const W = 1080;
-const H = 1440;
-const FULL = [[0, 0, W, H]];
-// w：相片窗口 [x, y, 寬, 高]，單位是 1080×1440 的成品像素
-export const FRAMES = [
-  { id: '01', n: '漢堡夾心', w: FULL },
-  { id: '02', n: '粉紅相片卡', w: [[74, 74, 932, 968]] },
-  { id: '03', n: '草莓甜甜圈', w: [[156, 220, 770, 764]] },
-  { id: '04', n: '小狐狸與玉米', w: FULL },
-  { id: '05', n: '生日蠟燭漢堡', w: FULL },
-  { id: '06', n: '漢堡小店', w: [[40, 360, 1000, 815]] },
-  { id: '07', n: '十二個月食材', w: [[193, 232, 693, 834]] },
-  { id: '08', n: '抓周好運', w: [[165, 182, 751, 841]] },
-  { id: '09', n: '起司月亮', w: [[74, 218, 932, 890]] },
-  { id: '10', n: '三格連拍', w: [[54, 58, 645, 404], [54, 517, 645, 406], [54, 977, 645, 403]] },
-  { id: '11', n: '打卡貼文', w: [[56, 222, 968, 868]] },
-  { id: '12', n: '拍立得', w: [[138, 151, 792, 824]] },
-  { id: '13', n: '拍拍印', w: [[108, 146, 864, 866]] },
-];
-const S = (k, n, w = 0.27) => ({ id: `s${String(k).padStart(2, '0')}`, n, w, u: `img/pb/s${String(k).padStart(2, '0')}.webp` });
-const TABS = [
-  { n: '漢堡', s: [S(1, '大笑漢堡'), S(2, '愛睏漢堡'), S(3, '驚訝漢堡'), S(4, '壽星漢堡'), S(5, '蝴蝶結漢堡'), S(6, '墨鏡漢堡')] },
-  { n: '變裝', s: [S(7, '麵包帽', 0.42), S(8, '肉排底座', 0.42), S(9, '派對帽'), S(10, '皇冠', 0.32), S(11, '愛心墨鏡', 0.36), S(12, '蝴蝶結')] },
-  { n: '朋友', s: [S(13, '小狐狸'), S(14, '薯條'), S(15, '可樂'), S(16, '起司'), S(17, '玉米'), S(18, '太陽蛋')] },
-  { n: '生日', s: [S(19, '這個！'), S(20, '生日快樂', 0.4), S(21, '1 歲'), S(22, 'Reina', 0.34), S(23, '愛心', 0.2), S(24, '杯子蛋糕')] },
-];
+import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=4';
+
+const FRAMES = Object.fromEntries(Object.entries(FD).map(([id, f]) => [id, { id, ...f, W: f.s?.[0] || 1080, H: f.s?.[1] || 1440 }]));
+const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp` })) }));
 const frameUrl = (f) => `img/pb/f${f.id}.webp`;
-const thumbUrl = (f) => `img/pb/t${f.id}.webp`;
+const thumbUrl = (f) => `img/pb/th${f.id}.webp`;
+const catOf = (id, cur = -1) => (FRAME_CATS[cur]?.f.includes(id) ? cur : FRAME_CATS.findIndex((c) => c.f.includes(id)));
 
 const UA = navigator.userAgent;
 export const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
@@ -45,18 +24,21 @@ function loadImg(u) {
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-// 新貼圖依序放在不同位置，不會疊在一起
-const SPOTS = [[0.5, 0.66], [0.24, 0.42], [0.76, 0.42], [0.26, 0.9], [0.74, 0.9], [0.5, 0.3], [0.5, 1.08]];
+// 新貼圖依序放在不同位置，不會疊在一起（比例：看得到的範圍）
+const SPOTS = [[0.5, 0.5], [0.24, 0.3], [0.76, 0.3], [0.26, 0.7], [0.74, 0.7], [0.5, 0.2], [0.5, 0.82]];
 
 const ICON = {
+  up: '<svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>',
   flip: '<svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg>',
   pic: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-4 3 2 4-5 4 5"/></svg>',
   timer: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="7.5"/><path d="M12 10v4l2.5 2M9.5 2.5h5"/></svg>',
 };
 
 export function createBooth({ closable = true, onClose = null } = {}) {
-  const st = { step: 'pick', fi: 0, shots: [], items: [], sel: -1, tab: 0, facing: 'user', timer: false, busy: false, cam: 'off' };
+  const st = { step: 'pick', f: '01', cat: 0, mode: 'sticker', zoom: true, sy: 0, shots: [], items: [], sel: -1, tab: 0, facing: 'user', timer: false, busy: false, cam: 'off' };
   let kids = [];
+  let avatar = ''; // 女兒頭像，由主持人開房間時傳來
   let stream = null;
   let camTicket = 0;
   let result = null; // { blob, url, name }
@@ -69,33 +51,40 @@ export function createBooth({ closable = true, onClose = null } = {}) {
   el.setAttribute('aria-label', '相框拍照');
   el.innerHTML = `
     <div class="pb-alert hidden" role="alert"><b></b><button type="button" class="btn cheese" data-act="close">回去作答</button></div>
-    <div class="pb-top"><h2></h2>${closable ? '<button type="button" class="pb-link" data-act="close">回到遊戲</button>' : ''}</div>
-    <div class="pb-wrap"><div class="pb-stage">
+    <div class="pb-top"><h2></h2><div class="pb-seg" role="group" aria-label="貼圖或相框"><button type="button" data-mode="sticker">貼圖</button><button type="button" data-mode="frame">相框</button></div>${closable ? '<button type="button" class="pb-link" data-act="close">回到遊戲</button>' : ''}</div>
+    <div class="pb-wrap"><div class="pb-view"><div class="pb-stage">
       <div class="pb-clip">
-        <canvas class="pb-photo" width="${W}" height="${H}"></canvas>
+        <canvas class="pb-photo" width="1080" height="1440"></canvas>
         <video class="pb-video" playsinline muted autoplay></video>
         <img class="pb-frame" alt="" draggable="false">
+        <img class="pb-av hidden" alt="" draggable="false">
         <div class="pb-items"></div>
-        <div class="pb-msg hidden"></div>
-        <div class="pb-count hidden"></div>
-        <div class="pb-flash"></div>
       </div>
       <div class="pb-sel hidden"><i></i>
         <button type="button" class="pb-del" aria-label="刪除貼圖"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="#B3210F" stroke="#fff" stroke-width="2"/><path d="M9.5 9.5l9 9M18.5 9.5l-9 9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button>
         <button type="button" class="pb-spin" aria-label="轉動和縮放"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="#4C7A16" stroke="#fff" stroke-width="2"/><path d="M9 14V9h5M19 14v5h-5M9.5 9.5l9 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <img class="pb-result hidden" alt="拍好的合照">
+    </div>
+      <div class="pb-msg hidden"></div>
+      <div class="pb-count hidden"></div>
+      <div class="pb-flash"></div>
+      <div class="pb-nav hidden"><button type="button" data-act="prev" aria-label="上一格">${ICON.up}</button><button type="button" data-act="next" aria-label="下一格">${ICON.down}</button><button type="button" data-act="zoom"></button></div>
     </div></div>
     <div class="pb-panel"></div>
     <input type="file" class="pb-file" accept="image/*" multiple hidden>`;
   document.body.appendChild(el);
   const q = (s) => $(s, el);
+  const view = q('.pb-view');
   const stage = q('.pb-stage');
   const video = q('.pb-video');
   const photo = q('.pb-photo');
   const pctx = photo.getContext('2d');
   const panel = q('.pb-panel');
-  const frame = () => FRAMES[st.fi];
+  const frame = () => FRAMES[st.f];
+  const ratio = () => frame().H / frame().W;
+  const tall = () => ratio() > 1.6;
+  const zoomed = () => tall() && (st.step === 'pick' || (st.step === 'stick' && st.zoom));
   const wins = () => frame().w;
   const activeWin = () => Math.min(st.shots.length, wins().length - 1);
 
@@ -103,16 +92,39 @@ export function createBooth({ closable = true, onClose = null } = {}) {
   function fit() {
     const box = q('.pb-wrap').getBoundingClientRect();
     if (!box.width) return;
-    const w = Math.floor(Math.min(box.width, box.height * W / H));
-    stage.style.width = w + 'px';
-    stage.style.height = Math.round(w * H / W) + 'px';
+    let w = Math.floor(Math.min(box.width, box.height / ratio()));
+    let vh = Math.round(w * ratio());
+    if (zoomed()) { w = Math.floor(Math.min(box.width, box.height * 0.85)); vh = Math.min(Math.round(w * ratio()), Math.floor(box.height)); }
+    stage.style.width = view.style.width = w + 'px';
+    stage.style.height = Math.round(w * ratio()) + 'px';
+    view.style.height = vh + 'px';
+    view.classList.toggle('tall', zoomed());
+    q('.pb-nav').classList.toggle('hidden', !(tall() && st.step === 'stick'));
+    q('.pb-nav').classList.toggle('whole', !st.zoom);
+    q('[data-act=zoom]').textContent = st.zoom ? '看全圖' : '放大';
+    if (st.step === 'pick') centerOn(activeWin()); else scrollTo(st.sy);
     placeSel();
+  }
+  // 長條相框：放大後只看其中一段，sy 是捲動位置（以寬度為單位）
+  const viewH = () => (zoomed() ? view.clientHeight / Math.max(1, view.clientWidth) : ratio());
+  function scrollTo(y, smooth = false) {
+    st.sy = zoomed() ? clamp(y, 0, ratio() - viewH()) : 0;
+    stage.style.transition = smooth ? 'transform .35s cubic-bezier(.3, .9, .4, 1)' : 'none';
+    stage.style.transform = `translateY(${-st.sy * stage.clientWidth}px)`;
+  }
+  const winMid = (i) => { const [, y, , h] = wins()[i]; return (y + h / 2) / frame().W; };
+  const centerOn = (i, smooth) => scrollTo(winMid(i) - viewH() / 2, smooth);
+  function stepWin(d) {
+    const mid = st.sy + viewH() / 2;
+    const k = wins().map((_, i) => i).sort((a, b) => Math.abs(winMid(a) - mid) - Math.abs(winMid(b) - mid))[0];
+    if (d > 0 && k === wins().length - 1) scrollTo(9, true); else centerOn(clamp(k + d, 0, wins().length - 1), true);
   }
   new ResizeObserver(fit).observe(q('.pb-wrap'));
 
   function placeVideo() {
     const [x, y, w, h] = wins()[activeWin()];
-    Object.assign(video.style, { left: `${x / W * 100}%`, top: `${y / H * 100}%`, width: `${w / W * 100}%`, height: `${h / H * 100}%` });
+    const { W, H } = frame();
+    Object.assign(video.style, { left: `${x / W * 100}%`, top: `${y / H * 100}%`, width: `${w / W * 100}%`, height: `${h / H * 100}%`, filter: frame().fx ? 'grayscale(1) sepia(.35)' : 'none' });
   }
 
   // 相片放進窗口：填滿窗口，可以拖曳和放大
@@ -126,6 +138,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     return [x + w / 2 + s.ox - dw / 2, y + h / 2 + s.oy - dh / 2, dw, dh];
   }
   function drawPhotos(ctx) {
+    const { W, H, fx } = frame();
     ctx.fillStyle = '#e9d3c6';
     ctx.fillRect(0, 0, W, H);
     wins().forEach((win, i) => {
@@ -136,6 +149,10 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       ctx.rect(...win);
       ctx.clip();
       ctx.drawImage(s.c, ...shotRect(s, win));
+      if (fx) { // 黑白照片，再染上紙的顏色
+        ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(...win);
+        ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = fx[0]; ctx.fillRect(...win);
+      }
       ctx.restore();
     });
   }
@@ -228,6 +245,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
         addShot(c);
         drawPhotos(pctx);
         placeVideo();
+        if (st.shots.length < wins().length) centerOn(activeWin(), true);
         syncPick();
         if (st.timer && st.shots.length < wins().length) await sleep(700);
       } while (st.timer && st.shots.length < wins().length);
@@ -257,14 +275,17 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     drawPhotos(pctx);
     if (st.shots.length >= wins().length) return go('stick');
     placeVideo();
+    centerOn(activeWin(), true);
     syncPick();
     if (bad) { msg('<b>這張照片打不開</b><span>請換一張試試</span><button type="button" class="btn green" data-act="file">選照片</button>'); } else if (st.cam === 'fail') msg(`<b>還差 ${wins().length - st.shots.length} 張</b><button type="button" class="btn green" data-act="file">選照片</button>`);
   }
 
   /* ---------- 步驟 ---------- */
-  function setFrame(i) {
+  function setFrame(id) {
     const n0 = wins().length;
-    st.fi = i;
+    const r0 = ratio();
+    st.f = id;
+    if (ratio() !== r0) st.items.forEach((it) => { it.y *= ratio() / r0; if (tall()) it.w *= 1.15; });
     const n = wins().length;
     if (st.step === 'pick') { if (n !== n0) st.shots = []; } else {
       // 拍好後換相框：格數變多就先重複同一張
@@ -273,24 +294,37 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       if (n < n0) st.spare = base; else if (st.spare && n === st.spare.length) { st.shots = st.spare; st.spare = null; }
       st.shots.forEach((s) => { s.ox = s.oy = 0; s.z = 1; });
     }
+    photo.width = frame().W;
+    photo.height = frame().H;
     const f = q('.pb-frame');
     const src = frameUrl(frame());
     f.classList.add('loading');
     f.onload = () => f.classList.remove('loading');
     f.src = src;
     if (f.complete && f.naturalWidth) f.classList.remove('loading');
+    placeAvatar();
     placeVideo();
-    redraw();
+    drawPhotos(pctx);
+    fit();
+    drawItems();
+  }
+  function placeAvatar() {
+    const a = q('.pb-av');
+    const { av, W, H } = frame();
+    a.classList.toggle('hidden', !av || !avatar);
+    if (!av || !avatar) return;
+    if (a.getAttribute('src') !== avatar) a.src = avatar;
+    Object.assign(a.style, { left: `${(av[0] - av[2]) / W * 100}%`, top: `${(av[1] - av[2]) / H * 100}%`, width: `${av[2] * 2 / W * 100}%`, height: `${av[2] * 2 / H * 100}%` });
   }
 
   function go(step) {
     st.step = step;
     el.dataset.step = step;
-    q('.pb-top h2').textContent = { pick: '選一個相框', stick: '貼上貼圖', done: '拍好了！' }[step];
+    q('.pb-top h2').textContent = { pick: '選一個相框', stick: '', done: '拍好了！' }[step];
     q('.pb-result').classList.toggle('hidden', step !== 'done');
     st.sel = -1;
     if (step === 'pick') { renderPick(); startCam(); } else stopCam();
-    if (step === 'stick') renderStick();
+    if (step === 'stick') { st.mode = 'sticker'; st.sy = 0; renderStick(); }
     if (step === 'done') renderDone();
     if (step !== 'pick') msg('');
     redraw();
@@ -298,41 +332,44 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     fit();
   }
 
-  const strip = () => `<div class="pb-strip pb-frames">${FRAMES.map((f, i) => `<button type="button" data-frame="${i}" aria-label="${f.n}" aria-pressed="${i === st.fi}"><img src="${thumbUrl(f)}" alt="" draggable="false"></button>`).join('')}</div>`;
+  // 相框分類與縮圖
+  const chips = (list, on, attr) => `<div class="pb-strip pb-tabs">${list.map((x, i) => `<button type="button" ${attr}="${i}" aria-pressed="${i === on}">${x.n}</button>`).join('')}</div>`;
+  const strip = () => `${chips(FRAME_CATS, st.cat, 'data-cat')}<div class="pb-strip pb-frames">${FRAME_CATS[st.cat].f.map((id) => `<button type="button" data-frame="${id}" aria-label="${FRAMES[id].n}" aria-pressed="${id === st.f}"><img src="${thumbUrl(FRAMES[id])}" alt="" draggable="false" loading="lazy"></button>`).join('')}</div>`;
+  const reveal = () => $$('.pb-tabs [aria-pressed=true], .pb-frames [aria-pressed=true]', panel).forEach((b) => { const p = b.parentElement; p.scrollLeft = b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2; });
 
   function renderPick() {
-    panel.innerHTML = `<div class="pb-name" aria-live="polite"></div>${strip()}
+    st.cat = catOf(st.f, st.cat);
+    panel.innerHTML = `<div class="pb-fr">${strip()}</div>
       <div class="pb-bar">
         <div class="pb-side"><button type="button" class="pb-tool" data-act="flip">${ICON.flip}<span>換鏡頭</span></button><button type="button" class="pb-tool" data-act="file">${ICON.pic}<span>選照片</span></button></div>
         <button type="button" class="pb-shutter" data-act="shoot" aria-label="拍照"><img src="img/pb/shutter.webp" alt="" draggable="false"></button>
         <div class="pb-side"><button type="button" class="pb-tool" data-act="timer" aria-pressed="false">${ICON.timer}<span></span></button></div>
       </div>`;
     syncPick();
-    q('[data-frame][aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    reveal();
   }
   function syncPick() {
     if (st.step !== 'pick') return;
     const n = wins().length;
-    const nm = q('.pb-name');
-    if (!nm) return;
-    nm.textContent = n > 1 ? `${frame().n}・第 ${Math.min(st.shots.length + 1, n)} 張，共 ${n} 張` : frame().n;
-    $$('[data-frame]', panel).forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.frame) === st.fi));
+    if (!q('.pb-shutter')) return;
+    q('.pb-top h2').textContent = n > 1 ? `連拍 ${n} 張，現在第 ${Math.min(st.shots.length + 1, n)} 張` : '選一個相框';
     const t = q('[data-act=timer]');
     t.setAttribute('aria-pressed', st.timer);
     t.querySelector('span').textContent = st.timer ? '倒數 3 秒' : '不倒數';
     q('.pb-shutter').disabled = st.busy || st.cam === 'wait';
   }
 
-  const tabs = () => [...(kids.length ? [{ n: '漢堡本人', s: kids }] : []), ...TABS, { n: '換相框', frames: true }];
+  const tabs = () => [...(kids.length ? [{ n: '漢堡本人', s: kids }] : []), ...TABS];
   function renderStick() {
     const ts = tabs();
     if (st.tab >= ts.length) st.tab = 0;
-    const t = ts[st.tab];
-    panel.innerHTML = `<div class="pb-strip pb-tabs">${ts.map((x, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === st.tab}">${x.n}</button>`).join('')}</div>
-      ${t.frames ? strip() : `<div class="pb-strip pb-tray">${t.s.map((s, i) => `<button type="button" data-add="${i}" aria-label="${esc(s.n)}"><img src="${s.u}" alt="" draggable="false"></button>`).join('')}</div>`}
-      <p class="pb-tip">點貼圖加上去，用手指拖曳；兩指可以放大、轉動</p>
+    const fr = st.mode === 'frame';
+    if (fr) st.cat = catOf(st.f, st.cat);
+    $$('[data-mode]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === st.mode));
+    panel.innerHTML = `${fr ? `<div class="pb-fr">${strip()}</div>` : `${chips(ts, st.tab, 'data-tab')}<div class="pb-strip pb-tray">${ts[st.tab].s.map((s, i) => `<button type="button" data-add="${i}" aria-label="${esc(s.n)}"><img src="${s.u}" alt="" draggable="false" loading="lazy"></button>`).join('')}</div>`}
+      <p class="pb-tip">${fr ? '照片不用重拍，直接換相框試試看' : '點貼圖加上去，用手指拖曳；兩指可以放大、轉動'}</p>
       <div class="pb-btns"><button type="button" class="btn" data-act="retake">重拍</button><button type="button" class="btn green" data-act="finish">完成</button></div>`;
-    q(`[data-tab="${st.tab}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    reveal();
   }
 
   function renderDone() {
@@ -352,7 +389,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     const it = st.items[k];
     const d = $(`.pb-item[data-k="${k}"]`, el);
     if (!d) return;
-    Object.assign(d.style, { left: `${it.x * 100}%`, top: `${it.y * W / H * 100}%`, width: `${it.w * 100}%`, aspectRatio: `1 / ${it.r}`, transform: `translate(-50%, -50%) rotate(${it.a}deg)` });
+    Object.assign(d.style, { left: `${it.x * 100}%`, top: `${it.y / ratio() * 100}%`, width: `${it.w * 100}%`, aspectRatio: `1 / ${it.r}`, transform: `translate(-50%, -50%) rotate(${it.a}deg)` });
   }
   function placeSel() {
     const box = q('.pb-sel');
@@ -377,24 +414,27 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     try { const i = await loadImg(s.u); r = i.naturalHeight / i.naturalWidth; } catch { return; }
     const n = st.items.length;
     let w = s.w || 0.36;
-    if (r > 1.25) w *= 0.8;
-    st.items.push({ u: s.u, n: s.n, r, w, a: 0, x: SPOTS[n % SPOTS.length][0], y: SPOTS[n % SPOTS.length][1] });
+    if (!s.id.startsWith('d') && r > 1.25) w *= 0.8;
+    const [sx, sy] = SPOTS[n % SPOTS.length];
+    st.items.push({ u: s.u, n: s.n, r, w, a: 0, x: sx, y: st.sy + sy * viewH() });
     st.sel = st.items.length - 1;
     drawItems();
   }
 
   // 手勢：一指拖曳、兩指放大轉動；沒選貼圖時移動的是照片本身
   const pts = new Map();
+  const raw = new Map(); // 螢幕上的 y，捲動長條相框用
   let g = null;
   const pos = (e) => { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.width }; };
   function winAt(p) {
-    const i = wins().findIndex(([x, y, w, h]) => p.x * W >= x && p.x * W <= x + w && p.y * W >= y && p.y * W <= y + h);
+    const i = wins().findIndex(([x, y, w, h]) => p.x * frame().W >= x && p.x * frame().W <= x + w && p.y * frame().W >= y && p.y * frame().W <= y + h);
     return i < 0 ? (wins().length === 1 ? 0 : -1) : i;
   }
   function begin(mode) {
     const p = [...pts.values()];
     const it = st.items[st.sel];
     g = { ...(g || {}), mode, moved: g?.moved || p.length > 1 };
+    if (mode === 'scroll') { g.sy = st.sy; g.cy = [...raw.values()][0]; return; }
     if (mode === 'spin') { g.it = { ...it }; g.d = Math.max(0.02, Math.hypot(p[0].x - it.x, p[0].y - it.y)); g.t = Math.atan2(p[0].y - it.y, p[0].x - it.x); return; }
     g.c = p.length > 1 ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 } : { ...p[0] };
     if (p.length > 1) { g.d = Math.max(0.02, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)); g.t = Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x); }
@@ -407,6 +447,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     e.preventDefault();
     try { stage.setPointerCapture(e.pointerId); } catch { /* 舊瀏覽器 */ }
     pts.set(e.pointerId, pos(e));
+    raw.set(e.pointerId, e.clientY);
     if (pts.size === 2) return begin(st.items[st.sel] ? 'item' : 'photo');
     g = null;
     const d = e.target.closest('.pb-item');
@@ -415,11 +456,17 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       st.sel = Number(d.dataset.k);
       begin('item');
       placeSel();
-    } else begin(st.items[st.sel] ? 'idle' : 'photo');
+    } else begin(st.items[st.sel] && !zoomed() ? 'idle' : zoomed() ? 'scroll' : 'photo');
   });
   stage.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId) || !g) return;
     pts.set(e.pointerId, pos(e));
+    if (g.mode === 'scroll') {
+      const dy = e.clientY - g.cy;
+      if (Math.abs(dy) > 5) g.moved = true;
+      if (g.moved) scrollTo(g.sy - dy / stage.clientWidth);
+      return;
+    }
     const p = [...pts.values()];
     const it = st.items[st.sel];
     if (g.mode === 'spin') {
@@ -435,21 +482,22 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     const k = p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d : 1;
     if (g.mode === 'item' && it) {
       it.x = clamp(g.it.x + dx, 0, 1);
-      it.y = clamp(g.it.y + dy, 0, H / W);
+      it.y = clamp(g.it.y + dy, 0, ratio());
       if (p.length > 1) { it.w = clamp(g.it.w * k, 0.08, 1.4); it.a = g.it.a + (Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x) - g.t) * 180 / Math.PI; }
       placeItem(st.sel); placeSel();
     } else if (g.mode === 'photo' && g.s && g.moved) {
       const s = st.shots[g.wi];
       s.z = clamp(g.s.z * k, 1, 4);
-      s.ox = g.s.ox * (s.z / g.s.z) + dx * W;
-      s.oy = g.s.oy * (s.z / g.s.z) + dy * W;
+      s.ox = g.s.ox * (s.z / g.s.z) + dx * frame().W;
+      s.oy = g.s.oy * (s.z / g.s.z) + dy * frame().W;
       redraw();
     }
   });
   const up = (e) => {
+    raw.delete(e.pointerId);
     if (!pts.delete(e.pointerId)) return;
     if (pts.size) return begin(g?.mode === 'photo' ? 'photo' : st.items[st.sel] ? 'item' : 'photo');
-    if (g?.mode === 'idle' && !g.moved) { st.sel = -1; placeSel(); }
+    if (['idle', 'scroll'].includes(g?.mode) && !g.moved) { st.sel = -1; placeSel(); }
     g = null;
   };
   stage.addEventListener('pointerup', up);
@@ -466,12 +514,22 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     btn.disabled = true;
     btn.textContent = '合成中…';
     try {
+      const { W, H, av } = frame();
       const c = document.createElement('canvas');
       c.width = W;
       c.height = H;
       const x = c.getContext('2d');
       drawPhotos(x);
       x.drawImage(await loadImg(frameUrl(frame())), 0, 0, W, H);
+      if (av && avatar) {
+        const im = await loadImg(avatar);
+        x.save();
+        x.beginPath();
+        x.arc(...av, 0, 7);
+        x.clip();
+        x.drawImage(im, av[0] - av[2], av[1] - av[2], av[2] * 2, av[2] * 2);
+        x.restore();
+      }
       for (const it of st.items) {
         const im = await loadImg(it.u);
         const w = it.w * W;
@@ -522,6 +580,9 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     again: () => { st.shots = []; st.items = []; st.spare = null; go('pick'); },
     edit: () => go('stick'),
     finish: (b) => finish(b),
+    prev: () => stepWin(-1),
+    next: () => stepWin(1),
+    zoom: () => { st.zoom = !st.zoom; st.sy = 0; fit(); },
     save,
   };
   el.addEventListener('click', (e) => {
@@ -530,10 +591,14 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     if (b.dataset.act) act[b.dataset.act](b);
     else if (b.dataset.frame) {
       if (st.busy) return;
-      setFrame(Number(b.dataset.frame));
+      setFrame(b.dataset.frame);
       $$('[data-frame]', panel).forEach((x) => x.setAttribute('aria-pressed', x === b));
       syncPick();
-    } else if (b.dataset.tab) { st.tab = Number(b.dataset.tab); renderStick(); } else if (b.dataset.add) addItem(tabs()[st.tab].s[Number(b.dataset.add)]);
+    } else if (b.dataset.cat) {
+      st.cat = Number(b.dataset.cat);
+      q('.pb-fr').innerHTML = strip();
+      reveal();
+    } else if (b.dataset.mode) { st.mode = b.dataset.mode; renderStick(); } else if (b.dataset.tab) { st.tab = Number(b.dataset.tab); renderStick(); } else if (b.dataset.add) addItem(tabs()[st.tab].s[Number(b.dataset.add)]);
   });
   q('.pb-file').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; fromFiles(f); };
   document.addEventListener('visibilitychange', () => {
@@ -546,7 +611,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     opened = true;
     el.classList.remove('hidden');
     document.body.classList.add('pb-open');
-    if (!q('.pb-frame').getAttribute('src')) setFrame(0);
+    if (!q('.pb-frame').getAttribute('src')) setFrame(st.f);
     if (st.step === 'pick') go('pick'); else fit();
   }
   function close() {
@@ -562,12 +627,15 @@ export function createBooth({ closable = true, onClose = null } = {}) {
   return {
     open,
     close,
-    // 主持人傳來的真人貼圖：{ r01: { n, img } }
+    // 主持人傳來的真人貼圖：{ r01: { n, img }, …, av: 女兒頭像 }
     setKids(v) {
+      const ok = (u) => /^data:image\/(webp|png|jpeg);base64,/.test(u || '');
+      avatar = ok(v?.av?.img) ? v.av.img : '';
+      placeAvatar();
       const had = kids.length;
-      kids = Object.keys(v || {}).sort().map((k) => ({ id: k, n: v[k].n, u: v[k].img, w: 0.4 })).filter((s) => /^data:image\/(webp|png|jpeg);base64,/.test(s.u));
+      kids = Object.keys(v || {}).filter((k) => k !== 'av').sort().map((k) => ({ id: k, n: v[k].n, u: v[k].img, w: 0.4 })).filter((s) => ok(s.u));
       if (!!had !== !!kids.length && st.step === 'stick') st.tab = had ? 0 : st.tab + 1;
-      if (st.step === 'stick' && kids.length !== had) renderStick();
+      if (st.step === 'stick' && kids.length !== had && st.mode === 'sticker') renderStick();
     },
     alert(text) {
       const a = q('.pb-alert');

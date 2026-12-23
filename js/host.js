@@ -26,6 +26,7 @@ let game = null;
 let flat = [];
 const photoFiles = new Map();
 let stickerFiles = []; // 檔名「貼圖_」開頭的真人貼圖，開房間時傳給賓客手機
+let avatarFile = null; // 打卡貼文相框的女兒頭像：「頭像_」開頭的檔案，沒有就從「哈哈哈」貼圖裁
 const photoUrls = new Map();
 let pin = null;
 let R = '';
@@ -85,7 +86,7 @@ function renderSetup() {
     <div class="setup-steps">
     <div class="card step"><div class="step-no">1</div><div style="flex:1">
       <h2>選擇遊戲資料夾</h2>
-      <div class="muted">選擇放了 <b>questions.json</b> 和照片的資料夾（「漢堡周歲Party上傳用」）。題目照片只在這台電腦讀取；排序題的小圖和「貼圖_」開頭的貼圖會傳到賓客手機，清除房間時一起刪除。</div>
+      <div class="muted">選擇放了 <b>questions.json</b> 和照片的資料夾（「漢堡周歲Party上傳用」）。題目照片只在這台電腦讀取；排序題的小圖，以及「貼圖_」「頭像_」開頭的圖會傳到賓客手機，清除房間時一起刪除。</div>
       <div style="margin-top:.9em;display:flex;gap:.6em;flex-wrap:wrap">
         <label class="btn cheese file-btn">選擇資料夾<input type="file" id="dir" webkitdirectory multiple></label>
         <label class="btn white file-btn">只選 questions.json<input type="file" id="qfile" accept=".json,application/json"></label>
@@ -127,6 +128,7 @@ async function loadFiles(files) {
   }
   for (const f of files) if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) photoFiles.set(f.name, f);
   stickerFiles = files.filter((f) => /^貼圖_.+\.(png|webp|jpe?g)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  avatarFile = files.find((f) => /^頭像_.+\.(png|webp|jpe?g)$/i.test(f.name)) || null;
   flat = flatten(game);
   const need = new Set(flat.flatMap((q) => [...(q.photos || []), ...(q.revealPhotos || []), ...(q.items || []).map((i) => i.photo).filter(Boolean)]));
   const missing = [...need].filter((n) => !photoFiles.has(n));
@@ -174,11 +176,32 @@ async function createRoom() {
 }
 
 // 真人貼圖縮小後放進房間，賓客打開相框拍照時才下載；清除房間時跟著刪掉
+// 頭像裁成正方形；從貼圖裁時用臉的位置 [中心x, 中心y, 半徑]（比例）
+async function makeAvatar() {
+  const laugh = stickerFiles.find((f) => /哈哈哈/.test(f.name));
+  const src = avatarFile || laugh;
+  if (!src) return null;
+  const b = await createImageBitmap(src);
+  const [cx, cy, k] = avatarFile ? [0.5, 0.5, 0.5] : [0.556, 0.447, 0.151];
+  const rad = avatarFile ? Math.min(b.width, b.height) / 2 : b.width * k;
+  const c = document.createElement('canvas');
+  c.width = c.height = 240;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffcdb2';
+  x.fillRect(0, 0, 240, 240);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(b, b.width * cx - rad, b.height * cy - rad, rad * 2, rad * 2, 0, 0, 240, 240);
+  return c.toDataURL('image/webp', 0.88);
+}
+
 async function sendStickers() {
   const list = stickerFiles;
-  if (!list.length || (await db.get(R + '/stickerCount')) === list.length) return;
+  const mark = `${list.length}-${avatarFile ? 1 : 0}`; // 檔案有變才重傳
+  if ((!list.length && !avatarFile) || (await db.get(R + '/stickerCount')) === mark) return;
   try {
     await db.remove(R + '/stickers');
+    const av = await makeAvatar();
+    if (av) await db.set(R + '/stickers/av', { n: '頭像', img: av });
     for (const [i, f] of list.entries()) {
       const bmp = await createImageBitmap(f);
       const k = Math.min(1, 440 / Math.max(bmp.width, bmp.height));
@@ -191,7 +214,7 @@ async function sendStickers() {
       const n = f.name.replace(/\.\w+$/, '').replace(/^貼圖_(\d+_)?/, '');
       await db.set(`${R}/stickers/r${String(i + 1).padStart(2, '0')}`, { n, img: c.toDataURL('image/webp', 0.82) });
     }
-    await db.set(R + '/stickerCount', list.length);
+    await db.set(R + '/stickerCount', mark);
   } catch (e) {
     console.error(e);
     toast('真人貼圖沒有傳成功，遊戲和其他貼圖不受影響');
