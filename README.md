@@ -21,7 +21,7 @@
 | `img/` | 黏土風格圖片（面板、漢堡、頭像、抓週物品） |
 | `js/config.js` | **要貼上 Firebase 設定的地方** |
 | `database.rules.json` | Firebase 資料庫安全規則 |
-| `photo.html`、`js/photo.js`、`img/pb/` | 相框拍照：69 款相框（分 7 類）、133 款貼圖（分 10 類，含 2027/1/2 日期印記）；清單在 `js/photo-data.js`。`photo.html` 可以不進遊戲直接試玩，網址加 `?pin=房間PIN` 會多出真人貼圖 |
+| `photo.html`、`js/photo.js`、`img/pb/` | 相框拍照：59 款相框（分 6 類）、133 款貼圖（分 10 類，含 2027/1/2 日期印記）；清單在 `js/photo-data.js`。`photo.html` 可以不進遊戲直接試玩，網址加 `?pin=房間PIN` 會多出真人貼圖 |
 | `頭像_漢堡.png` | 「打卡貼文」相框左上角的頭像，放在照片資料夾裡，**不要**上傳到 GitHub；沒有這個檔時，會從「哈哈哈」貼圖裁一張 |
 | `貼圖_編號_文字.png` | 真人貼圖，放在照片資料夾裡，**不要**上傳到 GitHub；開房間時傳給賓客手機，清除房間時一起刪除 |
 | `questions.json` | 題庫，放在照片資料夾裡，**不要**上傳到 GitHub |

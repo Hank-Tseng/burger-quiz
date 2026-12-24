@@ -1,7 +1,7 @@
 // 相框拍照：選相框 → 拍照（或選照片）→ 貼貼圖 → 存到手機。照片只在這支手機處理，不會上傳。
 import { $, $$, esc, sleep } from './common.js';
 
-import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=4';
+import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=5';
 
 const FRAMES = Object.fromEntries(Object.entries(FD).map(([id, f]) => [id, { id, ...f, W: f.s?.[0] || 1080, H: f.s?.[1] || 1440 }]));
 const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp` })) }));
