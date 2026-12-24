@@ -1,12 +1,12 @@
 // 相框拍照：選相框 → 拍照（或選照片）→ 貼貼圖 → 存到手機。照片只在這支手機處理，不會上傳。
 import { $, $$, esc, sleep } from './common.js';
 
-import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=5';
+import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=6';
 
 const FRAMES = Object.fromEntries(Object.entries(FD).map(([id, f]) => [id, { id, ...f, W: f.s?.[0] || 1080, H: f.s?.[1] || 1440 }]));
-const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp` })) }));
-const frameUrl = (f) => `img/pb/f${f.id}.webp`;
-const thumbUrl = (f) => `img/pb/th${f.id}.webp`;
+const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp?v=6` })) }));
+const frameUrl = (f) => `img/pb/f${f.id}.webp?v=6`;
+const thumbUrl = (f) => `img/pb/th${f.id}.webp?v=6`;
 const catOf = (id, cur = -1) => (FRAME_CATS[cur]?.f.includes(id) ? cur : FRAME_CATS.findIndex((c) => c.f.includes(id)));
 
 const UA = navigator.userAgent;
@@ -36,7 +36,7 @@ const ICON = {
 };
 
 export function createBooth({ closable = true, onClose = null } = {}) {
-  const st = { step: 'pick', f: '01', cat: 0, mode: 'sticker', zoom: true, sy: 0, shots: [], items: [], sel: -1, tab: 0, facing: 'user', timer: false, busy: false, cam: 'off' };
+  const st = { step: 'pick', f: FRAME_CATS[0].f[0], cat: 0, mode: 'sticker', zoom: true, sy: 0, shots: [], items: [], sel: -1, tab: 0, facing: 'user', timer: false, busy: false, cam: 'off' };
   let kids = [];
   let avatar = ''; // 女兒頭像，由主持人開房間時傳來
   let stream = null;
