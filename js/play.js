@@ -1,7 +1,7 @@
 // 賓客手機頁
 import { connect, isDemo } from './db.js';
 import { AVATARS, OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, avatarImg, itemImg, optImg, mascot, trophyImg, roundName, phrase, confettiBurst } from './common.js';
-import { createBooth, isLine } from './photo.js?v=6';
+import { createBooth, isLine } from './photo.js?v=7';
 
 const main = $('#main');
 $('#loading').innerHTML = mascot('happy', 'bounce');

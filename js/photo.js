@@ -1,12 +1,12 @@
 // 相框拍照：選相框 → 拍照（或選照片）→ 貼貼圖 → 存到手機。照片只在這支手機處理，不會上傳。
 import { $, $$, esc, sleep } from './common.js';
 
-import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=6';
+import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=7';
 
 const FRAMES = Object.fromEntries(Object.entries(FD).map(([id, f]) => [id, { id, ...f, W: f.s?.[0] || 1080, H: f.s?.[1] || 1440 }]));
-const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp?v=6` })) }));
-const frameUrl = (f) => `img/pb/f${f.id}.webp?v=6`;
-const thumbUrl = (f) => `img/pb/th${f.id}.webp?v=6`;
+const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp?v=7` })) }));
+const frameUrl = (f) => `img/pb/f${f.id}.webp?v=7`;
+const thumbUrl = (f) => `img/pb/th${f.id}.webp?v=7`;
 const catOf = (id, cur = -1) => (FRAME_CATS[cur]?.f.includes(id) ? cur : FRAME_CATS.findIndex((c) => c.f.includes(id)));
 
 const UA = navigator.userAgent;
@@ -123,8 +123,9 @@ export function createBooth({ closable = true, onClose = null } = {}) {
 
   function placeVideo() {
     const [x, y, w, h] = wins()[activeWin()];
-    const { W, H } = frame();
-    Object.assign(video.style, { left: `${x / W * 100}%`, top: `${y / H * 100}%`, width: `${w / W * 100}%`, height: `${h / H * 100}%`, filter: frame().fx ? 'grayscale(1) sepia(.35)' : 'none' });
+    const { W, H, c } = frame();
+    const poly = c?.[activeWin()]?.map(([a, b]) => [video.classList.contains('mirror') ? 2 * x + w - a : a, b]); // 自拍畫面左右相反，形狀也要跟著反
+    Object.assign(video.style, { left: `${x / W * 100}%`, top: `${y / H * 100}%`, width: `${w / W * 100}%`, height: `${h / H * 100}%`, clipPath: poly ? `polygon(${poly.map(([a, b]) => `${(a - x) / w * 100}% ${(b - y) / h * 100}%`).join(',')})` : 'none', filter: frame().fx ? 'grayscale(1) sepia(.35)' : 'none' });
   }
 
   // 相片放進窗口：填滿窗口，可以拖曳和放大
@@ -138,7 +139,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     return [x + w / 2 + s.ox - dw / 2, y + h / 2 + s.oy - dh / 2, dw, dh];
   }
   function drawPhotos(ctx) {
-    const { W, H, fx } = frame();
+    const { W, H, fx, c } = frame();
     ctx.fillStyle = '#e9d3c6';
     ctx.fillRect(0, 0, W, H);
     wins().forEach((win, i) => {
@@ -148,6 +149,12 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       ctx.beginPath();
       ctx.rect(...win);
       ctx.clip();
+      if (c) { // 斜放的相紙：照片不能超出自己的窗口
+        ctx.beginPath();
+        c[i].forEach((p) => ctx.lineTo(...p));
+        ctx.closePath();
+        ctx.clip();
+      }
       ctx.drawImage(s.c, ...shotRect(s, win));
       if (fx) { // 黑白照片，再染上紙的顏色
         ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(...win);
@@ -179,7 +186,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       stream = s;
       video.srcObject = s;
       const back = s.getVideoTracks()[0]?.getSettings?.().facingMode === 'environment';
-      video.classList.toggle('mirror', !back);
+      video.classList.toggle('mirror', !back); placeVideo();
       await video.play().catch(() => {});
       if (my !== camTicket) return;
       st.cam = 'on';
