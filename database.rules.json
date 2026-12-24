@@ -1,9 +1,10 @@
 {
   "rules": {
     "rooms": {
+      ".read": "auth != null && (auth.token.email === '你的Google信箱' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com')",
       "$pin": {
         ".read": "auth != null",
-        ".write": "auth != null && data.child('hostUid').val() === auth.uid",
+        ".write": "auth != null && (data.child('hostUid').val() === auth.uid || (auth.token.email === '你的Google信箱' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'))",
         "hostUid": {
           ".write": "auth != null && !data.exists() && newData.val() === auth.uid"
         },
@@ -24,9 +25,10 @@
       }
     },
     "photos": {
+      ".read": "auth != null && (auth.token.email === '你的Google信箱' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com')",
       "$pin": {
-        ".read": "auth != null && root.child('rooms').child($pin).child('hostUid').val() === auth.uid",
-        ".write": "auth != null && root.child('rooms').child($pin).child('hostUid').val() === auth.uid",
+        ".read": "auth != null && (root.child('rooms').child($pin).child('hostUid').val() === auth.uid || (auth.token.email === '你的Google信箱' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'))",
+        ".write": "auth != null && (root.child('rooms').child($pin).child('hostUid').val() === auth.uid || (auth.token.email === '你的Google信箱' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'))",
         "m": {
           "$pid": {
             ".write": "auth != null && $pid.matches(/^[A-Za-z0-9]+_(0[1-9]|1[0-9]|20)$/) && $pid.beginsWith(auth.uid + '_') && (!newData.exists() || (!data.exists() && root.child('rooms').child($pin).child('hostUid').exists() && root.child('rooms').child($pin).child('share').val() !== false))",
