@@ -1,12 +1,12 @@
-// 相框拍照：選相框 → 拍照（或選照片）→ 貼貼圖 → 存到手機。照片只在這支手機處理，不會上傳。
+// 相框拍照：選相框 → 拍照（或選照片）→ 貼貼圖 → 存到手機。照片只在這支手機處理，按「分享到大螢幕」才會上傳。
 import { $, $$, esc, sleep } from './common.js';
 
-import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=7';
+import { FRAMES as FD, FRAME_CATS, STICKER_CATS } from './photo-data.js?v=8';
 
 const FRAMES = Object.fromEntries(Object.entries(FD).map(([id, f]) => [id, { id, ...f, W: f.s?.[0] || 1080, H: f.s?.[1] || 1440 }]));
-const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp?v=7` })) }));
-const frameUrl = (f) => `img/pb/f${f.id}.webp?v=7`;
-const thumbUrl = (f) => `img/pb/th${f.id}.webp?v=7`;
+const TABS = STICKER_CATS.map((t) => ({ n: t.n, s: t.s.map(([id, n, w]) => ({ id, n, w, u: `img/pb/${id}.webp?v=8` })) }));
+const frameUrl = (f) => `img/pb/f${f.id}.webp?v=8`;
+const thumbUrl = (f) => `img/pb/th${f.id}.webp?v=8`;
 const catOf = (id, cur = -1) => (FRAME_CATS[cur]?.f.includes(id) ? cur : FRAME_CATS.findIndex((c) => c.f.includes(id)));
 
 const UA = navigator.userAgent;
@@ -41,7 +41,8 @@ export function createBooth({ closable = true, onClose = null } = {}) {
   let avatar = ''; // 女兒頭像，由主持人開房間時傳來
   let stream = null;
   let camTicket = 0;
-  let result = null; // { blob, url, name }
+  let share = null; // 進了房間才能分享：{ name, send, undo }
+  let result = null; // { blob, url, name, sent }
   let opened = false;
   let raf = 0;
 
@@ -72,6 +73,7 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       <div class="pb-nav hidden"><button type="button" data-act="prev" aria-label="上一格">${ICON.up}</button><button type="button" data-act="next" aria-label="下一格">${ICON.down}</button><button type="button" data-act="zoom"></button></div>
     </div></div>
     <div class="pb-panel"></div>
+    <div class="pb-sheet hidden"></div>
     <input type="file" class="pb-file" accept="image/*" multiple hidden>`;
   document.body.appendChild(el);
   const q = (s) => $(s, el);
@@ -379,11 +381,13 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     reveal();
   }
 
+  const keep = () => (!share ? '照片只留在你的手機，不會上傳' : result?.sent ? '這張照片會出現在現場大螢幕' : '按「分享到大螢幕」才會上傳');
   function renderDone() {
     const how = inApp ? '如果沒有存進相簿，長按上面的照片也可以儲存' : isIOS ? '按「存到手機」後，選「儲存影像」就會進相簿' : /Android/.test(UA) ? '照片會存進手機的「下載」，在相簿也找得到' : '照片會存到「下載」資料夾';
     panel.innerHTML = `<button type="button" class="btn green pb-save" data-act="save">存到手機</button>
+      ${share ? `<button type="button" class="btn cheese pb-save" data-act="share">${result?.sent ? '已經分享了，要收回嗎？' : '分享到大螢幕'}</button>` : ''}
       <div class="pb-btns even"><button type="button" class="btn" data-act="edit">改貼圖</button><button type="button" class="btn" data-act="again">再拍一張</button></div>
-      <p class="pb-tip">${how}<br>照片只留在你的手機，不會上傳</p>`;
+      <p class="pb-tip">${how}<br>${keep()}</p>`;
   }
 
   /* ---------- 貼圖 ---------- */
@@ -573,7 +577,48 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     a.remove();
     tip(inApp ? '如果沒有存進相簿，請長按上面的照片儲存' : '已經存到「下載」了！');
   }
-  const tip = (t) => { const p = q('.pb-tip'); if (p) p.innerHTML = `<b>${t}</b><br>照片只留在你的手機，不會上傳`; };
+  const tip = (t) => { const p = q('.pb-tip'); if (p) p.innerHTML = `<b>${t}</b><br>${keep()}`; };
+
+  /* ---------- 分享到大螢幕 ---------- */
+  const sheet = q('.pb-sheet');
+  const recall = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch { /* 無痕模式 */ } return ''; };
+  function askShare() {
+    sheet.innerHTML = `<form class="card"><h3>分享到大螢幕</h3>
+      <label>名字<input name="who" maxlength="12" autocomplete="off" required value="${esc(share.name || recall('burgerShareName'))}"></label>
+      <label>給漢堡的一句話（可以不寫）<textarea name="wish" maxlength="40" rows="2"></textarea></label>
+      <p>照片和文字會在現場大螢幕播放，Hank 和 Dia 會下載留念，並在派對後刪除雲端的檔案。</p>
+      <div class="pb-btns even"><button type="button" class="btn" data-act="noshare">取消</button><button type="submit" class="btn green">分享</button></div></form>`;
+    sheet.classList.remove('hidden');
+    $('form', sheet).onsubmit = (e) => { e.preventDefault(); sendShare(e.target); };
+  }
+  async function sendShare(form) {
+    const who = form.who.value.trim();
+    const wish = form.wish.value.trim().replace(/\s+/g, ' ');
+    if (!who) { form.who.focus(); return; }
+    document.activeElement?.blur();
+    recall('burgerShareName', who);
+    share.name = who;
+    const r = result;
+    const b = $('[type=submit]', form);
+    $$('button, input, textarea', form).forEach((x) => { x.disabled = true; });
+    b.textContent = '上傳中…';
+    const slow = setTimeout(() => { $('p', form).textContent = '網路有點慢，還在上傳，請不要關掉這個畫面。'; }, 9000);
+    try {
+      r.sent = await share.send(r.blob, who, wish);
+      sheet.classList.add('hidden');
+      if (st.step === 'done') { renderDone(); tip('分享成功！看看大螢幕'); }
+    } catch (e) {
+      console.error(e);
+      $$('button, input, textarea', form).forEach((x) => { x.disabled = false; });
+      b.textContent = '再試一次';
+      $('p', form).innerHTML = `<b class="warn">${{ full: '你已經分享 20 張了，收回一張才能再分享', closed: '主持人目前暫停接收照片' }[e.message] || '沒有上傳成功，請檢查網路後再試一次'}</b>`;
+    } finally { clearTimeout(slow); }
+  }
+  async function undoShare(b) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '再按一次：從大螢幕收回'; setTimeout(() => { if (b.isConnected) renderDone(); }, 4000); return; }
+    b.disabled = true;
+    try { await share.undo(result.sent); result.sent = null; renderDone(); tip('已經收回了'); } catch { renderDone(); tip('沒有收回成功，請再試一次'); }
+  }
 
   /* ---------- 按鈕 ---------- */
   const act = {
@@ -591,6 +636,8 @@ export function createBooth({ closable = true, onClose = null } = {}) {
     next: () => stepWin(1),
     zoom: () => { st.zoom = !st.zoom; st.sy = 0; fit(); },
     save,
+    share: (b) => (result.sent ? undoShare(b) : askShare()),
+    noshare: () => sheet.classList.add('hidden'),
   };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -644,6 +691,8 @@ export function createBooth({ closable = true, onClose = null } = {}) {
       if (!!had !== !!kids.length && st.step === 'stick') st.tab = had ? 0 : st.tab + 1;
       if (st.step === 'stick' && kids.length !== had && st.mode === 'sticker') renderStick();
     },
+    // 房間開放分享時才出現「分享到大螢幕」
+    setShare(s) { share = s; if (st.step === 'done' && result) renderDone(); if (!s) sheet.classList.add('hidden'); },
     alert(text) {
       const a = q('.pb-alert');
       a.classList.toggle('hidden', !text || !opened);

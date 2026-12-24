@@ -28,7 +28,7 @@ async function firebaseBackend() {
     set: (p, v) => dbm.set(r(p), v),
     update: (p, v) => dbm.update(r(p), v),
     get: async (p) => (await dbm.get(r(p))).val(),
-    on: (p, cb) => dbm.onValue(r(p), (s) => cb(s.val())),
+    on: (p, cb, err) => dbm.onValue(r(p), (s) => cb(s.val()), err),
     remove: (p) => dbm.remove(r(p)),
     onDisconnectSet: (p, v) => dbm.onDisconnect(r(p)).set(v),
     onConnection: (cb) => dbm.onValue(r('.info/connected'), (s) => cb(!!s.val())),

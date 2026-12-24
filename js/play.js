@@ -1,7 +1,8 @@
 // 賓客手機頁
 import { connect, isDemo } from './db.js';
 import { AVATARS, OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, avatarImg, itemImg, optImg, mascot, trophyImg, roundName, phrase, confettiBurst } from './common.js';
-import { createBooth, isLine } from './photo.js?v=7';
+import { createBooth, isLine } from './photo.js?v=8';
+import { createShare } from './share.js?v=8';
 
 const main = $('#main');
 $('#loading').innerHTML = mascot('happy', 'bounce');
@@ -41,6 +42,8 @@ function openPhoto() {
   if (!booth) {
     booth = createBooth();
     db.on(`${R}/stickers`, (v) => booth.setKids(v));
+    const share = createShare(db, pin, me?.name);
+    db.on(`${R}/share`, (v) => booth.setShare(v === false ? null : share));
   }
   booth.open();
 }

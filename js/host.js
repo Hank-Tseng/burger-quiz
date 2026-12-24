@@ -3,6 +3,7 @@ import { connect, isDemo } from './db.js';
 import { OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, rankList, speedBucket, avatarImg, itemImg, mascot, trophyImg, roundName, fitText, phrase, confettiBurst } from './common.js';
 import { computeResults, optionStats } from './scoring.js';
 import { downloadExports } from './export.js';
+import { createWall } from './wall.js?v=8';
 
 const main = $('#main');
 const controls = $('#controls');
@@ -67,11 +68,22 @@ function setControls(html, handlers = {}) {
 // 簡報筆／鍵盤：→、PageDown、空白鍵 = 按主要按鈕
 addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  if (wall.isOpen) { if (!(document.activeElement?.tagName === 'BUTTON' && ['Enter', ' '].includes(e.key)) && wall.key(e.key)) e.preventDefault(); return; }
+  if (e.key === 'p' || e.key === 'P') { wall.show(); return; }
   if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) {
     const b = controls.querySelector('[data-primary]');
     if (b && !b.disabled) { e.preventDefault(); b.click(); }
   }
 });
+
+/* ---------------- 照片牆 ---------------- */
+const wall = createWall({
+  db, stage, toast, drawQR, getAvatar: (uid) => players[uid]?.avatar,
+  onCount: (n) => { $$('[data-wall-n]').forEach((x) => { x.textContent = n; }); wallCount = n; },
+});
+let wallCount = 0;
+const wallLabel = () => `照片牆 <span data-wall-n>${wallCount}</span>`;
+$('#wallBtn').onclick = () => wall.show();
 
 /* ---------------- 設定：載入題庫與照片 ---------------- */
 function renderSetup() {
@@ -167,6 +179,7 @@ async function createRoom() {
   pin = p;
   R = roomPath(pin);
   await db.set(R + '/hostUid', db.uid);
+  await wall.clear(p).catch(() => {}); // 同一個 PIN 以前留下的照片
   await db.update(R, {
     meta: { title: game.title || '漢堡大挑戰', subtitle: game.subtitle || '', createdAt: db.TS, total: flat.length },
     state: { phase: 'lobby' },
@@ -236,6 +249,8 @@ function enterRoom(s) {
   $('#pinPill').textContent = 'PIN ' + pin;
   $('#pinPill').classList.remove('hidden');
   $('#countPill').classList.remove('hidden');
+  $('#wallBtn').classList.remove('hidden');
+  wall.start(pin);
   db.on(R + '/players', (v) => { players = v || {}; updateCount(); if (state.phase === 'lobby') renderLobbyWall(); });
   db.on(R + '/scores', (v) => { scores = v || {}; });
   db.on(R + '/roles', (v) => { roles = v || {}; if (state.phase === 'lobby') renderLobbyWall(); });
@@ -316,7 +331,7 @@ function renderLobby() {
   drawQR($('#qr'), url);
   renderLobbyWall();
   updateCount();
-  setControls('<button class="btn green" id="start" data-primary>開始遊戲</button>', { start: () => goTo(0) });
+  setControls(`<button class="btn white" id="lw">${wallLabel()}</button><button class="btn green" id="start" data-primary>開始遊戲</button>`, { start: () => goTo(0), lw: () => wall.show() });
 }
 
 function renderLobbyWall() {
@@ -781,14 +796,15 @@ async function renderEnd(view = 'podium') {
       <div class="card award"><div class="t">最佳祝福</div><div class="v">${best ? `${avatarImg(best.avatar)}${esc(best.name)}` : '待主控選出'}</div>${best ? `<div class="muted">${esc(best.wish)}</div>` : ''}</div>
     </div>`;
   confettiBurst(70, 2.6);
-  setControls(`<button class="btn white" id="clear">清除房間資料</button><button class="btn cheese" id="exp">匯出紀念檔</button><button class="btn green" id="wishes" data-primary>祝福牆</button>`, {
+  setControls(`<button class="btn white" id="clear">清除房間資料</button><button class="btn cheese" id="exp">匯出紀念檔</button><button class="btn cheese" id="ew">${wallLabel()}</button><button class="btn green" id="wishes" data-primary>祝福牆</button>`, {
     wishes: () => renderEnd('wishes'),
     exp: exportNow,
+    ew: () => wall.show(),
     clear: (e) => {
       const b = e.currentTarget;
       if (b.dataset.confirm) { clearRoom(); return; }
       b.dataset.confirm = '1';
-      b.textContent = '再按一次：確定刪除（請先匯出）';
+      b.textContent = wall.unsaved() ? `還有 ${wall.unsaved()} 張照片沒打包，仍要刪除？` : '再按一次：確定刪除（請先匯出）';
       b.classList.replace('white', 'tomato');
       setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.textContent = '清除房間資料'; b.classList.replace('tomato', 'white'); } }, 5000);
     },
@@ -802,6 +818,7 @@ async function exportNow() {
 }
 
 async function clearRoom() {
+  try { await wall.clear(pin); } catch (e) { console.error(e); toast('照片沒有刪除成功，請再按一次'); return; } // 先刪照片，房間還在時才有權限
   await db.remove(R);
   localStorage.removeItem('burgerHostPin');
   toast('房間資料已刪除');

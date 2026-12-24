@@ -22,6 +22,50 @@
           }
         }
       }
+    },
+    "photos": {
+      "$pin": {
+        ".read": "auth != null && root.child('rooms').child($pin).child('hostUid').val() === auth.uid",
+        ".write": "auth != null && root.child('rooms').child($pin).child('hostUid').val() === auth.uid",
+        "m": {
+          "$pid": {
+            ".write": "auth != null && $pid.matches(/^[A-Za-z0-9]+_(0[1-9]|1[0-9]|20)$/) && $pid.beginsWith(auth.uid + '_') && (!newData.exists() || (!data.exists() && root.child('rooms').child($pin).child('hostUid').exists() && root.child('rooms').child($pin).child('share').val() !== false))",
+            ".validate": "newData.hasChildren(['uid', 'name', 'at', 'w', 'h'])",
+            "uid": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+            },
+            "wish": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "w": {
+              ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000"
+            },
+            "h": {
+              ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "d": {
+          "$pid": {
+            ".write": "auth != null && $pid.matches(/^[A-Za-z0-9]+_(0[1-9]|1[0-9]|20)$/) && $pid.beginsWith(auth.uid + '_') && (!newData.exists() || (!data.exists() && root.child('rooms').child($pin).child('hostUid').exists() && root.child('rooms').child($pin).child('share').val() !== false))",
+            ".validate": "newData.isString() && newData.val().length <= 1200000 && newData.val().beginsWith('data:image/jpeg;base64,')"
+          }
+        },
+        "h": {
+          "$pid": {
+            ".validate": "newData.isBoolean()"
+          }
+        }
+      }
     }
   }
 }
