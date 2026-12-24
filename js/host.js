@@ -3,7 +3,7 @@ import { connect, isDemo } from './db.js';
 import { OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, rankList, speedBucket, avatarImg, itemImg, mascot, trophyImg, roundName, fitText, phrase, confettiBurst } from './common.js';
 import { computeResults, optionStats } from './scoring.js';
 import { downloadExports } from './export.js';
-import { createWall } from './wall.js?v=8';
+import { createWall } from './wall.js?v=9';
 
 const main = $('#main');
 const controls = $('#controls');
@@ -110,14 +110,17 @@ function renderSetup() {
       <div style="display:flex;gap:.6em;flex-wrap:wrap">
         <button class="btn green" id="newRoom" disabled>建立新房間</button>
         ${saved ? `<button class="btn cheese" id="resume" disabled>接續房間 ${esc(saved)}</button>` : ''}
+        <button class="btn white" id="rooms">所有房間</button>
       </div>
-      <div class="muted" style="margin-top:.7em">派對中不小心重新整理也沒關係：重新選資料夾後按「接續房間」，進度和分數都還在。</div>
+      <div class="muted" style="margin-top:.7em">派對中不小心重新整理也沒關係：重新選資料夾後按「接續房間」，進度和分數都還在。「所有房間」可以看照片、接續或刪除以前的房間。</div>
     </div></div>
     </div>
   </div>`;
   $('#dir').onchange = (e) => loadFiles([...e.target.files]);
   $('#qfile').onchange = (e) => loadFiles([...e.target.files]);
   $('#newRoom').onclick = createRoom;
+  $('#rooms').onclick = renderRooms;
+  if (game) loadedInfo();
   if (saved) $('#resume').onclick = () => resumeRoom(saved);
   setControls('');
 }
@@ -142,6 +145,11 @@ async function loadFiles(files) {
   stickerFiles = files.filter((f) => /^貼圖_.+\.(png|webp|jpe?g)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
   avatarFile = files.find((f) => /^頭像_.+\.(png|webp|jpe?g)$/i.test(f.name)) || null;
   flat = flatten(game);
+  loadedInfo();
+}
+
+function loadedInfo() {
+  const info = $('#loadInfo');
   const need = new Set(flat.flatMap((q) => [...(q.photos || []), ...(q.revealPhotos || []), ...(q.items || []).map((i) => i.photo).filter(Boolean)]));
   const missing = [...need].filter((n) => !photoFiles.has(n));
   info.innerHTML = `<span class="ok">✓ 載入 ${game.rounds.length} 個回合、共 ${flat.length} 題</span>　照片 ${need.size - missing.length}/${need.size} 張${stickerFiles.length ? `　真人貼圖 ${stickerFiles.length} 張` : ''}`
@@ -149,6 +157,79 @@ async function loadFiles(files) {
   $('#newRoom').disabled = false;
   const r = $('#resume');
   if (r) r.disabled = false;
+}
+
+/* ---------------- 所有房間 ---------------- */
+let roomTicket = 0;
+async function renderRooms() {
+  const t = ++roomTicket;
+  const shell = (inner, sub = '') => { main.innerHTML = `<div class="rooms"><h2>所有房間</h2><p class="rooms-sub">${sub}</p>${inner}</div>`; };
+  const back = () => { roomTicket++; renderSetup(); };
+  if (!db.admin) {
+    shell(`<div class="card rooms-login"><p>用 Hank 的 Google 帳號登入，就能在任何一台電腦看到全部房間、裡面的照片，也能直接刪除。</p><button class="btn green" id="login">用 Google 登入</button></div>`);
+    setControls('<button class="btn white" id="rb">返回</button>', { rb: back });
+    $('#login').onclick = async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try { await db.login(); renderRooms(); } catch (err) {
+        console.error(err);
+        b.disabled = false;
+        if (!/popup-closed|cancelled/.test(err.code || '')) toast(/popup-blocked/.test(err.code || '') ? '瀏覽器擋住了登入視窗，請允許彈出視窗後再試' : '登入沒有成功，請再試一次');
+      }
+    };
+    return;
+  }
+  const out = `登入帳號：${esc(db.admin)}`;
+  setControls('<button class="btn white" id="lo">登出</button><button class="btn white" id="rr">重新整理</button><button class="btn green" id="rb" data-primary>返回</button>', { rb: back, rr: renderRooms, lo: async () => { await db.logout(); renderRooms(); } });
+  shell('<p class="rooms-wait">讀取中…</p>', out);
+  let list;
+  try {
+    const [a, b] = await Promise.all([db.keys('rooms'), db.keys('photos')]);
+    list = await Promise.all([...new Set([...a, ...b])].map(async (p) => {
+      const [meta, st, pl, ph] = await Promise.all([db.get(`rooms/${p}/meta`), db.get(`rooms/${p}/state`), db.keys(`rooms/${p}/players`), db.keys(`photos/${p}/m`)]);
+      return { p, at: meta?.createdAt || 0, total: meta?.total || 0, st, players: pl.length, photos: ph.length, gone: !a.includes(p) };
+    }));
+  } catch (err) {
+    console.error(err);
+    if (t !== roomTicket) return;
+    shell(`<p class="rooms-wait">${/PERMISSION|permission/.test(`${err.code} ${err.message}`) ? '這個 Google 帳號不是管理者，請登出後換 Hank 的帳號登入。' : '讀取沒有成功，請檢查網路後按「重新整理」。'}</p>`, out);
+    return;
+  }
+  if (t !== roomTicket) return;
+  list.sort((x, y) => y.at - x.at);
+  const when = (n) => (n ? new Date(n).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '時間不明');
+  const phase = (r) => (r.gone ? '只剩照片' : !r.st || r.st.phase === 'lobby' ? '還在大廳' : r.st.phase === 'end' ? '已經結束' : `玩到第 ${(r.st.qi ?? 0) + 1} 題`);
+  shell(list.length ? `<div class="rooms-list">${list.map((r) => `<div class="card room-row" data-p="${esc(r.p)}"><b class="pin-no">${esc(r.p)}</b>
+      <div class="room-info"><b>${when(r.at)} 開的房間</b><span>${phase(r)}，${r.players} 人加入，${r.photos} 張照片</span></div>
+      <button class="btn cheese" data-do="see" ${r.photos ? '' : 'disabled'}>看照片</button>
+      <button class="btn green" data-do="go" ${r.gone ? 'disabled' : ''}>接續</button>
+      <button class="btn white" data-do="del">刪除</button></div>`).join('')}</div>` : '<p class="rooms-wait">目前沒有任何房間</p>', `${out}，共 ${list.length} 個房間`);
+  $$('.room-row').forEach((row) => {
+    const r = list.find((x) => x.p === row.dataset.p);
+    row.onclick = async (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.do === 'see') { wall.start(r.p); wall.show('manage'); }
+      if (b.dataset.do === 'go') { if (!game) { toast('請先返回，選好遊戲資料夾再接續'); return; } resumeRoom(r.p); }
+      if (b.dataset.do !== 'del') return;
+      if (!b.dataset.sure) {
+        b.dataset.sure = '1';
+        b.textContent = r.photos ? `確定刪除 ${r.photos} 張照片？` : '確定刪除？';
+        b.classList.replace('white', 'tomato');
+        setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = '刪除'; b.classList.replace('tomato', 'white'); } }, 5000);
+        return;
+      }
+      b.disabled = true;
+      b.textContent = '刪除中…';
+      try {
+        await wall.clear(r.p);
+        await db.remove(roomPath(r.p));
+        if (localStorage.getItem('burgerHostPin') === r.p) localStorage.removeItem('burgerHostPin');
+        toast(`房間 ${r.p} 已刪除`);
+      } catch (err) { console.error(err); toast('沒有刪除成功，請再試一次'); }
+      if (t === roomTicket) renderRooms();
+    };
+  });
 }
 
 function flatten(g) {
@@ -236,9 +317,10 @@ async function sendStickers() {
 
 async function resumeRoom(p) {
   const h = await db.get(roomPath(p) + '/hostUid');
-  if (h !== db.uid) { toast('這個房間不是由這台電腦建立的，請建立新房間'); return; }
+  if (h !== db.uid && !db.admin) { toast('這個房間不是由這台電腦建立的，請建立新房間'); return; }
   pin = p;
   R = roomPath(p);
+  localStorage.setItem('burgerHostPin', p);
   const s = await db.get(R + '/state');
   lastRev = await db.get(R + '/reveal');
   zzLocal = (await db.get(R + '/zz')) || {};

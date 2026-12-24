@@ -78,11 +78,14 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
   }
 
   /* ---------- 連線 ---------- */
+  let subs = [];
   function start(p) {
+    subs.forEach((off) => off());
+    if (p !== pin) { pics.clear(); urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); meta = {}; hidden = {}; known = null; fresh = []; cur = null; zipped = new Set(); }
     pin = p;
     base = `photos/${pin}`;
     const denied = (e) => { console.error(e); toast('照片牆讀不到資料，請確認 Firebase 規則已更新'); };
-    db.on(`${base}/m`, (v) => {
+    subs = [db.on(`${base}/m`, (v) => {
       meta = v || {};
       const ids = all();
       if (known) fresh.push(...ids.filter((id) => !known.has(id)));
@@ -92,9 +95,9 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
       fresh = fresh.filter((id) => meta[id]);
       onCount(ids.length);
       changed();
-    }, denied);
-    db.on(`${base}/h`, (v) => { hidden = v || {}; changed(); }, denied);
-    db.on(`rooms/${pin}/share`, (v) => { sharing = v !== false; if (open && view === 'manage') renderManage(); });
+    }, denied),
+    db.on(`${base}/h`, (v) => { hidden = v || {}; changed(); }, denied),
+    db.on(`rooms/${pin}/share`, (v) => { sharing = v !== false; if (open && view === 'manage') renderManage(); })];
   }
   function changed() {
     if (!open) return;
@@ -237,8 +240,8 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
   function renderBar() {
     if (busyZip) return;
     bar.innerHTML = view === 'manage'
-      ? B('close', '回到遊戲') + B('share', sharing ? '暫停接收照片' : '開放接收照片') + B('zip', '打包下載', 'cheese') + B('slide', '開始投影', 'green')
-      : B('close', '回到遊戲') + B('manage', '管理') + B('zip', '打包下載') + B(view === 'slide' ? 'grid' : 'slide', view === 'slide' ? '整面牆' : '一張一張播')
+      ? B('close', '關閉照片牆') + B('share', sharing ? '暫停接收照片' : '開放接收照片') + B('zip', '打包下載', 'cheese') + B('slide', '開始投影', 'green')
+      : B('close', '關閉照片牆') + B('manage', '管理') + B('zip', '打包下載') + B(view === 'slide' ? 'grid' : 'slide', view === 'slide' ? '整面牆' : '一張一張播')
         + (view === 'slide' ? B('hide', '隱藏這張') : '') + B('pause', paused ? '繼續播放' : '暫停', 'cheese') + B('next', '下一張', 'green');
     if (view === 'grid') $('[data-w=next]', bar).textContent = '下一頁';
   }

@@ -16,13 +16,26 @@ async function firebaseBackend() {
   const authm = await import(`${FB}/firebase-auth.js`);
   const app = appm.initializeApp(FIREBASE_CONFIG);
   const auth = authm.getAuth(app);
-  const cred = await authm.signInAnonymously(auth);
+  await auth.authStateReady();
+  if (!auth.currentUser) await authm.signInAnonymously(auth); // 已經用 Google 登入的主持人不要被換成匿名
   const db = dbm.getDatabase(app);
   let offset = 0;
   dbm.onValue(dbm.ref(db, '.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
   const r = (p) => dbm.ref(db, p);
   return {
-    uid: cred.user.uid,
+    get uid() { return auth.currentUser?.uid; },
+    // 主持人用 Google 登入後才看得到所有房間（誰是管理者由安全規則決定）
+    get admin() { return auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.email : null; },
+    login: async () => { await authm.signInWithPopup(auth, new authm.GoogleAuthProvider()); },
+    logout: async () => { await authm.signOut(auth); await authm.signInAnonymously(auth); },
+    // 只列出名稱，不下載內容（房間裡有圖片，整包抓很大）
+    keys: async (p) => {
+      const t = await auth.currentUser.getIdToken();
+      const res = await fetch(`${FIREBASE_CONFIG.databaseURL}/${p}.json?shallow=true&auth=${t}`);
+      if (!res.ok) throw new Error(res.status === 401 ? 'PERMISSION_DENIED' : `HTTP ${res.status}`);
+      const v = await res.json();
+      return v && typeof v === 'object' ? Object.keys(v) : [];
+    },
     TS: dbm.serverTimestamp(),
     now: () => Date.now() + offset,
     set: (p, v) => dbm.set(r(p), v),
@@ -82,6 +95,10 @@ function localBackend() {
   };
   return {
     uid,
+    get admin() { return sessionStorage.getItem('demoAdmin'); },
+    login: async () => { sessionStorage.setItem('demoAdmin', '示範帳號'); },
+    logout: async () => { sessionStorage.removeItem('demoAdmin'); },
+    keys: async (p) => Object.keys(getAt(load(), p) || {}),
     TS,
     now: () => Date.now(),
     set: async (p, v) => write((root) => setAt(root, p, resolve(v))),
