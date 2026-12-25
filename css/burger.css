@@ -128,7 +128,7 @@ body[data-phase=lobby] .room, body:not([data-phase]) .room { display: none; }
 .timer img { position: absolute; }
 .timer .t { position: absolute; font-size: 48px; font-weight: 900; line-height: 1; text-align: center; }
 .answered { position: absolute; left: 532px; top: 640px; font-size: 24px; } .answered b { font-size: 30px; }
-.note { position: absolute; left: 536px; top: 634px; width: 400px; height: 56px; padding: 4px 20px; display: flex; align-items: center; line-height: 1.25; overflow: visible; }
+.note { position: absolute; left: 536px; top: 634px; width: 356px; height: 56px; padding: 4px 20px; display: flex; align-items: center; line-height: 1.25; overflow: visible; }
 .opt { position: absolute; transition: opacity .4s, scale .4s, filter .4s; }
 .opt > img { position: absolute; left: 0; top: 0; }
 .opt-text { position: absolute; width: 198px; height: 108px; display: flex; align-items: center; font-weight: 900; line-height: 1.15; text-shadow: 0 1.5px 0 rgba(255, 255, 255, .35); overflow: hidden; }
@@ -356,3 +356,4 @@ body.pb-open::before { background: #eda49c !important; }
 .rooms-list { position: absolute; left: 56px; right: 56px; top: 142px; bottom: 104px; overflow: auto; padding: 8px 14px 24px; display: flex; flex-direction: column; gap: 18px; }
 .room-row { flex: none; display: flex; align-items: center; gap: 16px; padding: 16px 22px; } .room-row .pin-no { font-size: 38px; width: 112px; } .room-info { flex: 1; min-width: 0; } .room-info b { display: block; font-size: 22px; } .room-info span { font-size: 18px; } .room-row .btn { font-size: 19px; }
 .rooms-login { position: absolute; left: 50%; top: 50%; translate: -50% -60%; width: 620px; padding: 40px 48px 44px; text-align: center; font-size: 24px; line-height: 1.6; } .rooms-login .btn { margin-top: 24px; font-size: 24px; }
+.note span { text-wrap: balance; }
