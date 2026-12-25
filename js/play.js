@@ -137,6 +137,7 @@ try {
   throw e;
 }
 
+setupZZPeek();
 start();
 
 async function start() {
@@ -394,11 +395,12 @@ async function renderZZBet() {
   const grid = (key, other) => `<div class="p-zz-grid">${q.items.map((it) => {
     const on = d[key] === it.id;
     const taken = other && d[other] === it.id;
-    return `<button data-key="${key}" data-id="${esc(it.id)}" class="${on ? (key === 'first' ? 'on1' : 'on2') : ''} ${taken ? 'taken' : ''}" ${taken ? 'disabled' : ''}>
+    return `<button data-key="${key}" data-id="${esc(it.id)}" class="${on ? (key === 'first' ? 'on1' : 'on2') : ''} ${taken ? 'taken' : ''}" ${taken ? 'aria-disabled="true"' : ''}>
       ${on ? `<span class="b">${key === 'first' ? '第一' : '第二'}</span>` : ''}<span class="em">${itemImg(it)}</span>${esc(it.name)}</button>`;
   }).join('')}</div>`;
   const saved = myAnswer && myAnswer.first === d.first && myAnswer.second === d.second && myAnswer.speed === d.speed;
   main.innerHTML = `<div class="p-q-text">猜猜漢堡會抓到什麼？</div>
+    <div class="zz-hint"><i aria-hidden="true"></i><span><b>長按</b>物品，看看它代表什麼</span></div>
     <div class="step-title"><span class="n">1</span>第一個抓到的（最高 3000 分）</div>${grid('first', null)}
     <div class="step-title"><span class="n">2</span>第二個抓到的（+500）</div>${grid('second', 'first')}
     <div class="step-title"><span class="n">3</span>多快抓到第一個？（+300）</div>
@@ -406,6 +408,7 @@ async function renderZZBet() {
     <button class="btn green" id="bet" style="font-size:1.15rem" ${d.first && d.speed != null ? '' : 'disabled'}>${saved ? '已下注（鎖定前可以改）' : '送出下注'}</button>`;
   $$('[data-key]').forEach((b) => {
     b.onclick = () => {
+      if (b.classList.contains('taken')) return;
       const k = b.dataset.key;
       zzDraft[k] = zzDraft[k] === b.dataset.id ? null : b.dataset.id;
       if (k === 'first' && zzDraft.second === zzDraft.first) zzDraft.second = null;
@@ -417,6 +420,60 @@ async function renderZZBet() {
     await db.set(`${R}/answers/${state.qkey}/${db.uid}`, { first: zzDraft.first, second: zzDraft.second || null, speed: zzDraft.speed, at: db.TS });
     if (navigator.vibrate) navigator.vibrate(30);
   };
+}
+
+// 長按物品：顯示代表的意涵（不會選到，放開後再停留一下）
+function setupZZPeek() {
+  let timer = null;
+  let hideTimer = null;
+  let tip = null;
+  let fired = false;
+  let x0 = 0;
+  let y0 = 0;
+  const hide = () => { clearTimeout(hideTimer); tip?.remove(); tip = null; };
+  const show = (el) => {
+    const it = question?.items?.find((i) => i.id === el.dataset.id);
+    if (!it?.meaning) return;
+    fired = true;
+    hide();
+    tip = document.createElement('div');
+    tip.className = 'zz-tip';
+    tip.setAttribute('role', 'status');
+    tip.innerHTML = `<b>${esc(it.name)}</b><span>${esc(it.meaning)}</span>`;
+    document.body.appendChild(tip);
+    const r = el.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    const left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
+    const below = r.top - tip.offsetHeight - 12 < 8;
+    tip.classList.toggle('below', below);
+    tip.style.left = left + 'px';
+    tip.style.top = (below ? r.bottom + 12 : r.top - tip.offsetHeight - 12) + 'px';
+    tip.style.setProperty('--ax', r.left + r.width / 2 - left + 'px');
+    if (navigator.vibrate) navigator.vibrate(15);
+  };
+  const release = () => {
+    clearTimeout(timer);
+    if (tip) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 1500); }
+  };
+  main.addEventListener('pointerdown', (e) => {
+    clearTimeout(timer);
+    fired = false;
+    hide();
+    const el = e.target.closest('.p-zz-grid button');
+    if (!el) return;
+    x0 = e.clientX;
+    y0 = e.clientY;
+    timer = setTimeout(() => { if (el.isConnected) show(el); }, 400);
+  });
+  document.addEventListener('pointermove', (e) => { if (!fired && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(timer); });
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
+  window.addEventListener('scroll', hide, { passive: true, capture: true });
+  main.addEventListener('contextmenu', (e) => { if (e.target.closest('.p-zz-grid')) e.preventDefault(); });
+  main.addEventListener('click', (e) => {
+    if (fired && e.target.closest('.p-zz-grid')) { e.preventDefault(); e.stopPropagation(); }
+    fired = false;
+  }, true);
 }
 
 function renderZZLive() {

@@ -761,7 +761,8 @@ function renderZZ(mode) {
   const side = $('#zzSide');
   if (mode === 'bet') {
     side.innerHTML = `<div class="card" style="text-align:center"><h3>已下注</h3><div class="bet-total"><b id="betTotal">0</b> / ${activeCount()} 人</div></div>
-      <div class="card"><h3>怎麼計分？</h3><div class="muted" >押中第一個：1000 分起，越冷門越高，最高 3000<br>押中第二個：+500<br>猜中速度：+300<br>鎖定前都可以改</div></div>`;
+      <div class="card"><h3>怎麼計分？</h3><div class="muted" >押中第一個：1000 分起，越冷門越高，最高 3000<br>押中第二個：+500<br>猜中速度：+300<br>鎖定前都可以改</div></div>
+      <div class="zz-side-hint"><b>手機長按物品</b><br>可以看它代表什麼</div>`;
     setControls('<button class="btn green" id="lock" data-primary>鎖定下注</button>', { lock: () => setState({ ...state, phase: 'zz-live' }) });
   } else if (mode === 'live') {
     side.innerHTML = `<div class="card"><h3>抓週計時</h3><div class="stopwatch" id="sw">0.0</div>

@@ -190,6 +190,7 @@ body[data-phase=board] .host-controls { right: auto; left: 268px; bottom: 40px; 
 .zz-item.dim { opacity: .5; }
 .zz-side { position: absolute; left: 968px; top: 158px; width: 262px; display: flex; flex-direction: column; gap: 26px; font-size: 17px; }
 .zz-side .card { --k: .55; padding: 18px 20px; } .zz-side h3 { font-size: 23px; margin-bottom: 6px; } .zz-side .muted { line-height: 1.6; }
+.zz-side-hint { text-align: center; font-size: 19px; line-height: 1.35; margin-top: -8px; } .zz-side-hint b { color: #a81f10; }
 .bet-total { font-size: 24px; } .bet-total b { font-size: 60px; line-height: 1; color: var(--red); }
 .stopwatch { font-size: 66px; font-weight: 900; text-align: center; line-height: 1.1; } .sw-btns { display: flex; gap: 12px; justify-content: center; } .sw-btns .btn { font-size: 17px; padding-inline: .9em; }
 .speed-row { display: grid; gap: 7px; } .speed-row .pill { --k: .25; padding: 3px; font-size: 16px; } .speed-row .pill.on { --fill: #e7bc67; --bg: url(../img/p-cheese.webp); } .speed-row + .muted { margin-top: 8px; font-size: 14px; }
@@ -244,6 +245,14 @@ body:has(.play)::before { content: ''; position: fixed; inset: 0; z-index: -1; b
 .step-title { font-weight: 900; font-size: 19px; display: flex; gap: 8px; } .step-title .n { color: #a81f10; }
 .p-zz-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .p-zz-grid button { --k: .34; padding: 2px 0 8px; font-weight: 900; font-size: 15px; display: flex; flex-direction: column; align-items: center; } .p-zz-grid .em { font-size: 66px; } .p-zz-grid .on1 { --fill: #e7bc67; --bg: url(../img/p-cheese.webp); } .p-zz-grid .on2 { --fill: #a9cb5e; --bg: url(../img/p-lettuce.webp); } .p-zz-grid .taken { opacity: .4; } .p-zz-grid .b { position: absolute; right: -3px; top: -6px; background: var(--red); color: #fff; border-radius: 99px; font-size: 13px; padding: 1px 8px 2px; }
 .p-zz-grid { grid-template-columns: repeat(8, 1fr); } .p-zz-grid button { grid-column: span 2; } .p-zz-grid button:nth-child(4n + 1):nth-last-child(2) { grid-column: 3 / span 2; }
+.p-zz-grid button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; } .p-zz-grid img { pointer-events: none; }
+.zz-hint { display: flex; align-items: center; gap: 10px; align-self: flex-start; background: rgba(255, 248, 238, .72); border-radius: 99px; padding: 5px 16px 6px 10px; font-size: 16px; } .zz-hint b { color: #a81f10; }
+.zz-hint i { width: 22px; height: 22px; border-radius: 50%; background: var(--red); border: 5px solid #f7c9bf; animation: press 1.8s ease-in-out infinite; }
+@keyframes press { 0%, 100% { scale: 1; } 30%, 70% { scale: .72; } }
+.zz-tip { position: fixed; z-index: 60; background: var(--ink); color: #fff; border-radius: 16px; padding: 9px 18px 11px; text-align: center; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 20px rgba(80, 20, 10, .35); }
+.zz-tip b { display: block; font-size: 15px; color: #ffd9a0; } .zz-tip span { font-size: 21px; font-weight: 900; }
+.zz-tip::after { content: ''; position: absolute; left: var(--ax); top: 100%; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--ink); border-bottom: 0; } .zz-tip.below::after { top: auto; bottom: 100%; border: 9px solid transparent; border-bottom-color: var(--ink); border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .zz-hint i { animation: none; } }
 .speed-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .speed-pick button { --k: .34; padding: 12px 4px; font-weight: 900; } .speed-pick .on { --fill: #e7bc67; --bg: url(../img/p-cheese.webp); }
 .my-bet { padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; } .my-bet .row { display: flex; justify-content: space-between; align-items: center; } .my-bet .row span { display: flex; align-items: center; gap: 4px; } .my-bet .zz-img { font-size: 46px; margin-block: -4px; }
 
