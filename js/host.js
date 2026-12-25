@@ -4,7 +4,7 @@ import { OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, rankList, speedBucket, 
 import { computeResults, optionStats } from './scoring.js';
 import { downloadExports } from './export.js';
 import { withZZItems } from './zz-items.js?v=10';
-import { createWall } from './wall.js?v=9';
+import { createWall } from './wall.js?v=11';
 
 const main = $('#main');
 const controls = $('#controls');

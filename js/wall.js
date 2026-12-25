@@ -28,10 +28,11 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
 
   const el = document.createElement('div');
   el.className = 'pw hidden';
-  el.innerHTML = '<div class="pw-body"></div><div class="pw-bar"></div>';
+  el.innerHTML = '<div class="pw-body"></div><div class="pw-bar"></div><div class="pw-pop hidden" role="dialog" aria-label="拍照 QR Code"></div>';
   stage.appendChild(el);
   const body = $('.pw-body', el);
   const bar = $('.pw-bar', el);
+  const pop = $('.pw-pop', el);
 
   const all = () => Object.keys(meta).sort((a, b) => (meta[a].at || 0) - (meta[b].at || 0) || a.localeCompare(b));
   const shown = () => all().filter((id) => !hidden[id]);
@@ -120,12 +121,19 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
     renderSlide(isNew);
   }
   function plan(ms) { clearTimeout(timer); if (!paused && open) timer = setTimeout(() => (view === 'grid' ? turn(1) : next()), ms); }
-  const qrCard = (big) => `<div class="card pw-qr ${big ? 'big' : ''}"><div class="qr"></div><div><b>掃描跟漢堡拍照</b><span>拍完按「分享到大螢幕」</span></div></div>`;
+  // QR Code 平常不顯示，按「拍照 QR Code」才彈出，點任何地方關閉
+  const popOpen = () => !pop.classList.contains('hidden');
+  function showQR() {
+    pop.innerHTML = '<div class="card pw-qr"><div class="qr"></div><b>掃描跟漢堡拍照</b><span>拍完按「分享到大螢幕」</span><button type="button" class="btn green" data-w="qrclose">關閉</button></div>';
+    drawQR($('.qr', pop), photoLink());
+    pop.classList.remove('hidden');
+    if (!sharing) toast('目前暫停接收照片，請先到「管理」開放');
+  }
+  function closeQR() { pop.classList.add('hidden'); pop.innerHTML = ''; wake(); }
   function empty() {
     clearTimeout(timer);
     body.className = 'pw-body is-empty';
-    body.innerHTML = `<h2>${sharing ? '第一張照片等你來拍！' : '還沒有照片'}</h2>${qrCard(true)}`;
-    drawQR($('.qr', body), photoLink());
+    body.innerHTML = `<h2>${sharing ? '第一張照片等你來拍！' : '還沒有照片'}</h2>`;
   }
   function renderSlide(isNew = false) {
     if (!cur) return empty();
@@ -138,8 +146,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
       const H = 620;
       const W = tall ? 480 : Math.min(600, Math.round(H * m.w / m.h));
       if (!$('.pw-side', body)) {
-        body.innerHTML = `<div class="pw-hero"></div><div class="pw-side"><div class="pw-say"></div>${qrCard(false)}<div class="pw-total">已經有 <b class="pw-n"></b> 張合照</div></div>`;
-        drawQR($('.qr', body), photoLink());
+        body.innerHTML = `<div class="pw-hero"></div><div class="pw-side"><div class="pw-say"></div><div class="pw-total">已經有 <b class="pw-n"></b> 張合照</div></div>`;
       }
       body.className = 'pw-body is-slide';
       $('.pw-n', body).textContent = shown().length;
@@ -241,7 +248,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
     if (busyZip) return;
     bar.innerHTML = view === 'manage'
       ? B('close', '關閉照片牆') + B('share', sharing ? '暫停接收照片' : '開放接收照片') + B('zip', '打包下載', 'cheese') + B('slide', '開始投影', 'green')
-      : B('close', '關閉照片牆') + B('manage', '管理') + B('zip', '打包下載') + B(view === 'slide' ? 'grid' : 'slide', view === 'slide' ? '整面牆' : '一張一張播')
+      : B('close', '關閉照片牆') + B('manage', '管理') + B('zip', '打包下載') + B('qr', '拍照 QR Code') + B(view === 'slide' ? 'grid' : 'slide', view === 'slide' ? '整面牆' : '一張一張播')
         + (view === 'slide' ? B('hide', '隱藏這張') : '') + B('pause', paused ? '繼續播放' : '暫停', 'cheese') + B('next', '下一張', 'green');
     if (view === 'grid') $('[data-w=next]', bar).textContent = '下一頁';
   }
@@ -266,10 +273,13 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
     hide: () => { if (cur) { hide(cur, true); toast('已隱藏，可以在「管理」恢復'); } },
     pause: () => { paused = !paused; renderBar(); if (paused) clearTimeout(timer); else step(1); },
     next: () => step(1),
+    qr: () => showQR(),
+    qrclose: () => closeQR(),
   };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b?.dataset.w) { act[b.dataset.w](b); if (b.dataset.w !== 'zip') b.blur(); } else if (b?.dataset.hide) hide(b.dataset.hide, !hidden[b.dataset.hide]);
+    else if (e.target.closest('.pw-pop')) closeQR();
   });
   // 投影時工具列自動收起，動一下滑鼠就會出現
   function wake() {
@@ -281,7 +291,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
   el.addEventListener('touchstart', wake, { passive: true });
 
   function show(v) { if (!pin) return; open = true; el.classList.remove('hidden'); document.body.classList.add('pw-open'); setView(v || 'slide'); }
-  function hideWall() { open = false; clearTimeout(timer); el.classList.add('hidden'); el.classList.remove('awake'); document.body.classList.remove('pw-open'); body.innerHTML = ''; }
+  function hideWall() { open = false; closeQR(); clearTimeout(timer); el.classList.add('hidden'); el.classList.remove('awake'); document.body.classList.remove('pw-open'); body.innerHTML = ''; }
 
   return {
     start,
@@ -290,7 +300,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
     get isOpen() { return open; },
     // 照片牆打開時，簡報筆和方向鍵換照片，不會動到遊戲
     key(k) {
-      if (k === 'Escape') hideWall();
+      if (k === 'Escape') { if (popOpen()) closeQR(); else hideWall(); }
       else if (view !== 'manage' && ['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) step(1);
       else if (view !== 'manage' && ['ArrowLeft', 'PageUp'].includes(k)) step(-1);
       else return false;
