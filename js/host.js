@@ -3,6 +3,7 @@ import { connect, isDemo } from './db.js';
 import { OPTS, SPEED, MAX_PLAYERS, $, $$, esc, roomPath, rankList, speedBucket, avatarImg, itemImg, mascot, trophyImg, roundName, fitText, phrase, confettiBurst } from './common.js';
 import { computeResults, optionStats } from './scoring.js';
 import { downloadExports } from './export.js';
+import { withZZItems } from './zz-items.js?v=10';
 import { createWall } from './wall.js?v=9';
 
 const main = $('#main');
@@ -235,7 +236,7 @@ async function renderRooms() {
 function flatten(g) {
   const out = [];
   g.rounds.forEach((r, ri) => r.questions.forEach((q, i) => out.push({
-    ...q, ri, roundTitle: r.title, roundSub: r.subtitle || '', inRound: i, roundLen: r.questions.length, key: 'q' + out.length,
+    ...withZZItems(q), ri, roundTitle: r.title, roundSub: r.subtitle || '', inRound: i, roundLen: r.questions.length, key: 'q' + out.length,
   })));
   return out;
 }

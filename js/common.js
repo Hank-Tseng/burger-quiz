@@ -53,7 +53,7 @@ export const avatarImg = (emoji) => {
   const i = AVATARS.indexOf(emoji);
   return i < 0 ? `<span class="av-em">${esc(emoji)}</span>` : `<img class="av-img" src="img/av/${i}.webp" alt="${esc(emoji)}" draggable="false">`;
 };
-const ZZ_IMG = new Set(['astronaut', 'camera', 'abacus', 'magnifier', 'easel', 'gavel', 'brush', 'ingot', 'ruler', 'seal', 'cap', 'sword', 'stethoscope', 'xiaolongbao', 'blocks', 'laptop']);
+const ZZ_IMG = new Set(['astronaut', 'camera', 'abacus', 'magnifier', 'easel', 'gavel', 'brush', 'ingot', 'ruler', 'seal', 'cap', 'sword', 'stethoscope', 'xiaolongbao', 'blocks', 'laptop', 'goldbowl', 'kongming', 'chalkboard', 'woodball', 'piano', 'comb']);
 export const itemImg = (item) => {
   if (!item) return '';
   return ZZ_IMG.has(item.id) ? `<img class="zz-img" src="img/zz/${item.id}.webp" alt="" draggable="false">` : `<span class="av-em">${itemGlyph(item)}</span>`;

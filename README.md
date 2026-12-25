@@ -111,7 +111,7 @@
 - 數字題 `type: "number"`：`min`、`max`、`step`、`unit`、`answer`
 - 默契題 `type: "couple"`：沒有 `answer`，以 Dia 手機上的答案為準；Dia 沒作答時，主控畫面會跳出讓你代點
 - 排序題 `type: "sort"`：`items` 依正確順序排列，每張有 `photo` 和揭曉時顯示的 `label`。開題時主控會把這 12 張縮成小圖傳給手機，房間清除時一起刪掉
-- 抓週 `items`：可以加上 `"photo": "檔名.jpg"`，用實物照片取代圖示
+- 抓週物品：清單在 `js/zz-items.js`（18 項），會取代 `questions.json` 裡的抓週 `items`。`questions.json` 裡相同 `id` 的物品加上 `"photo": "檔名.jpg"`，主控畫面就會用實物照片取代圖示
 
 ## 計分規則
 

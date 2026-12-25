@@ -180,10 +180,10 @@ body[data-phase=lobby] .room, body:not([data-phase]) .room { display: none; }
 body[data-phase=board] .host-controls { right: auto; left: 268px; bottom: 40px; }
 
 /* 抓週 */
-.zz-grid { position: absolute; left: 52px; top: 158px; width: 880px; height: 520px; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 16px 18px; }
-.zz-item { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 8px; font-weight: 900; transition: opacity .3s, scale .3s; }
-.zz-item .em { font-size: 96px; } .zz-item .nm { font-size: 24px; line-height: 1.15; }
-.zz-item .cnt { position: absolute; right: 14px; bottom: 8px; font-size: 18px; color: var(--red); } .zz-item .bar { display: none; }
+.zz-grid { position: absolute; left: 52px; top: 158px; width: 880px; height: 520px; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(3, 1fr); gap: 18px 14px; }
+.zz-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 2px 10px; font-weight: 900; transition: opacity .3s, scale .3s; }
+.zz-item .em { font-size: 104px; } .zz-item .nm { font-size: 23px; line-height: 1.15; white-space: nowrap; }
+.zz-item .cnt { position: absolute; left: 12px; top: 8px; font-size: 18px; color: var(--red); } .zz-item .bar { display: none; }
 .zz-item.clickable { cursor: pointer; } .zz-item.clickable:hover { scale: 1.04; }
 .zz-item.first { --fill: #e7bc67; --bg: url(../img/p-cheese.webp); scale: 1.08; z-index: 2; } .zz-item.second { --fill: #a9cb5e; --bg: url(../img/p-lettuce.webp); scale: 1.03; z-index: 1; }
 .zz-item .badge { position: absolute; right: 10px; top: 8px; font-size: 16px; background: var(--red); color: #fff; border-radius: 99px; padding: 0 10px 2px; }
@@ -243,6 +243,7 @@ body:has(.play)::before { content: ''; position: fixed; inset: 0; z-index: -1; b
 .result-pts { font-size: 58px; font-weight: 900; line-height: 1; } .plus, .hit { color: #a81f10; } .hit { font-size: 26px !important; font-weight: 900; } .zero { opacity: .6; } .rank-line { font-size: 19px; }
 .step-title { font-weight: 900; font-size: 19px; display: flex; gap: 8px; } .step-title .n { color: #a81f10; }
 .p-zz-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .p-zz-grid button { --k: .34; padding: 2px 0 8px; font-weight: 900; font-size: 15px; display: flex; flex-direction: column; align-items: center; } .p-zz-grid .em { font-size: 66px; } .p-zz-grid .on1 { --fill: #e7bc67; --bg: url(../img/p-cheese.webp); } .p-zz-grid .on2 { --fill: #a9cb5e; --bg: url(../img/p-lettuce.webp); } .p-zz-grid .taken { opacity: .4; } .p-zz-grid .b { position: absolute; right: -3px; top: -6px; background: var(--red); color: #fff; border-radius: 99px; font-size: 13px; padding: 1px 8px 2px; }
+.p-zz-grid { grid-template-columns: repeat(8, 1fr); } .p-zz-grid button { grid-column: span 2; } .p-zz-grid button:nth-child(4n + 1):nth-last-child(2) { grid-column: 3 / span 2; }
 .speed-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .speed-pick button { --k: .34; padding: 12px 4px; font-weight: 900; } .speed-pick .on { --fill: #e7bc67; --bg: url(../img/p-cheese.webp); }
 .my-bet { padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; } .my-bet .row { display: flex; justify-content: space-between; align-items: center; } .my-bet .row span { display: flex; align-items: center; gap: 4px; } .my-bet .zz-img { font-size: 46px; margin-block: -4px; }
 
