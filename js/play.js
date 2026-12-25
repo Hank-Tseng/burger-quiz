@@ -56,23 +56,57 @@ function syncPhoto() {
 }
 
 // 照片排序：按住拖曳換位置；或點一張、再點另一張互換
+// 長按照片放大：先顯示小圖，再換成主控台另外傳來的完整大圖（按住時才下載）
+const bigCache = new Map();
+function openPeek(id, small, ratio) {
+  const box = document.createElement('div');
+  box.className = 's-peek';
+  box.innerHTML = `<div class="s-peek-card" style="--r:${ratio || 1}"><img src="${small}" alt="放大的照片"></div>`;
+  document.body.appendChild(box);
+  const img = $('img', box);
+  const path = `${R}/sortBig/${state.qkey}/${id}`;
+  (async () => {
+    for (let k = 0; k < 12 && box.isConnected; k++) {
+      try {
+        if (!bigCache.has(path)) { const v = await db.get(path); if (v) bigCache.set(path, v); }
+      } catch (e) { /* 網路不穩，稍後再試 */ }
+      if (bigCache.has(path)) { if (box.isConnected) img.src = bigCache.get(path); return; }
+      await new Promise((r) => { setTimeout(r, 700); });
+    }
+  })();
+  return () => box.remove();
+}
+
 function enableSort(grid) {
   if (sortCleanup) sortCleanup();
   let drag = null;
   let picked = null;
+  let hold = null;
+  let closePeek = null;
+  const endPeek = () => { clearTimeout(hold); if (closePeek) { closePeek(); closePeek = null; } };
   const renumber = () => $$('.s-item', grid).forEach((el, k) => { el.querySelector('.s-no').textContent = k + 1; });
   const sync = () => { sortOrder.ids = $$('.s-item', grid).map((el) => el.dataset.id); renumber(); };
   grid.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.s-item');
-    if (!el) return;
+    if (!el || drag) return;
     e.preventDefault();
     const r = el.getBoundingClientRect();
-    drag = { el, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, ghost: null, w: r.width };
+    drag = { el, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, peeked: false, ghost: null, w: r.width };
+    clearTimeout(hold);
+    hold = setTimeout(() => {
+      if (!drag || drag.moved) return;
+      const it = question?.items?.find((i) => i.id === el.dataset.id);
+      if (!it?.img) return;
+      drag.peeked = true;
+      closePeek = openPeek(it.id, it.img, it.r);
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, 380);
   });
   const onMove = (e) => {
     if (!drag) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < (drag.peeked ? 28 : 8)) return; // 放大時手指晃動不算拖曳
     if (!drag.moved) {
+      endPeek();
       drag.moved = true;
       if (picked) { picked.classList.remove('picked'); picked = null; }
       const g = drag.el.cloneNode(true);
@@ -94,8 +128,11 @@ function enableSort(grid) {
     }
   };
   const end = () => {
+    endPeek();
     if (!drag) return;
-    if (drag.moved) {
+    if (drag.peeked && !drag.moved) {
+      // 只是放大看，不選取也不移動
+    } else if (drag.moved) {
       drag.ghost?.remove();
       drag.el.classList.remove('s-hole');
       if (navigator.vibrate) navigator.vibrate(15);
@@ -119,10 +156,12 @@ function enableSort(grid) {
     }
     drag = null;
   };
+  grid.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
   sortCleanup = () => {
+    endPeek();
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerup', end);
     document.removeEventListener('pointercancel', end);
@@ -234,6 +273,7 @@ function watchAnswer() {
 
 function render() {
   clearInterval(tick);
+  $$('.s-peek').forEach((el) => el.remove());
   if (!['reveal', 'zz-reveal', 'end'].includes(state.phase)) $$('.confetti').forEach((c) => c.remove());
   const p = state.phase;
   if (p === 'lobby') return renderWait('你已加入！', `等主持人開始遊戲… 目前 ${playerCount} 人`, true);
@@ -302,6 +342,7 @@ async function renderQuestion() {
     if (!sortOrder || sortOrder.key !== q.key) sortOrder = { key: q.key, ids: q.items.map((i) => i.id) };
     const imgs = Object.fromEntries(q.items.map((i) => [i.id, i.img]));
     main.innerHTML = `${head}<div class="sort-hint">拖曳照片排順序：<b>1 號最小</b>，<b>12 號最大</b>（點兩張也可以互換）</div>
+      <div class="zz-hint"><i aria-hidden="true"></i><span><b>按住</b>照片，可以放大看</span></div>
       <div class="p-sort" id="psort">${sortOrder.ids.map((id, k) => `<div class="s-item" data-id="${esc(id)}"><img src="${imgs[id] || ''}" alt="" draggable="false"><span class="s-no">${k + 1}</span></div>`).join('')}</div>
       <button class="btn green" id="sendSort" style="font-size:1.15rem">送出排序</button>`;
     enableSort($('#psort'));

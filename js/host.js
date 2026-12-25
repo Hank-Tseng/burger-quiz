@@ -486,7 +486,7 @@ async function ask(i) {
     do { shown.sort(() => Math.random() - 0.5); } while (shown.every((id, k) => id === ids[k]));
     const st = { correct: ids, shown };
     localStorage.setItem(`burgerSort-${pin}-${q.key}`, JSON.stringify(st));
-    sortItems = await Promise.all(shown.map(async (id) => ({ id, img: await thumb(q.items[ids.indexOf(id)].photo) })));
+    sortItems = await Promise.all(shown.map(async (id) => ({ id, ...(await thumb(q.items[ids.indexOf(id)].photo)) })));
   }
   const pub = {
     key: q.key, type: q.type, text: q.text, options: q.options || null,
@@ -500,21 +500,46 @@ async function ask(i) {
   }
   const now = db.now();
   const limit = (q.time || 20) * 1000;
-  return setState({ phase: 'question', qi: i, qkey: q.key, startAt: now, endsAt: now + limit }, { question: pub, reveal: null });
+  await setState({ phase: 'question', qi: i, qkey: q.key, startAt: now, endsAt: now + limit }, { question: pub, reveal: null });
+  if (q.type === 'sort') sendBigPhotos(q);
 }
 
 // 排序題：產生給手機看的小縮圖（正方形 320px），照片原檔不外傳
 async function thumb(name) {
   const f = photoFiles.get(name);
-  if (!f) return null;
+  if (!f) return { img: null, r: 1 };
   let bmp;
-  try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) { return null; }
+  try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) { return { img: null, r: 1 }; }
+  const r = bmp.width / bmp.height;
   const side = Math.min(bmp.width, bmp.height);
   const c = document.createElement('canvas');
   c.width = c.height = 320;
   c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320);
   if (bmp.close) bmp.close();
-  return c.toDataURL('image/jpeg', 0.72);
+  return { img: c.toDataURL('image/jpeg', 0.72), r: Math.round(r * 1000) / 1000 };
+}
+
+// 排序題的完整大圖（長邊 960px、不裁切），手機長按放大時才下載；清除房間時一起刪除
+async function sendBigPhotos(q) {
+  const st = getSort(q);
+  if (!st) return;
+  const path = `${R}/sortBig/${q.key}`;
+  for (const id of st.shown) {
+    const f = photoFiles.get(q.items[st.correct.indexOf(id)].photo);
+    if (!f) continue;
+    try {
+      const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+      const s = Math.min(1, 960 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * s);
+      c.height = Math.round(bmp.height * s);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      await db.set(`${path}/${id}`, c.toDataURL('image/jpeg', 0.78));
+    } catch (e) { console.error(e); } // 傳不出去時手機仍可看小圖
+  }
 }
 
 function getSort(q) {
@@ -598,7 +623,7 @@ function renderQuestion() {
   const count = `<div class="answered">已作答 <b id="ansN">0</b> / <span id="actN">${activeCount()}</span> 人</div>`;
   if (isSort) {
     main.innerHTML = `${headHTML(q)}<h2 class="sort-title">${esc(q.text)}</h2>${sortGridHTML(q, getSort(q).shown, false)}
-      ${timerHTML()}<div class="sort-tip">在手機上拖曳照片，排好按「送出」</div>${count}`;
+      ${timerHTML()}<div class="sort-tip">在手機上拖曳照片排順序，按住可以放大看，排好按「送出」</div>${count}`;
     main.className = 'is-sort';
   } else {
     main.innerHTML = `${headHTML(q)}${mediaHTML(q)}<h2 class="q-text" data-fit="56,30"><span>${phrase(q.text)}</span></h2>${timerHTML()}
@@ -897,6 +922,7 @@ async function renderEnd(view = 'podium') {
 
 async function exportNow() {
   const room = await db.get(R);
+  delete room.sortBig;
   downloadExports(room, game, flat);
   toast('已下載：作答紀錄、排行榜、紀念冊、完整備份');
 }

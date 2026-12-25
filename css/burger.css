@@ -357,3 +357,12 @@ body.pb-open::before { background: #eda49c !important; }
 .room-row { flex: none; display: flex; align-items: center; gap: 16px; padding: 16px 22px; } .room-row .pin-no { font-size: 38px; width: 112px; } .room-info { flex: 1; min-width: 0; } .room-info b { display: block; font-size: 22px; } .room-info span { font-size: 18px; } .room-row .btn { font-size: 19px; }
 .rooms-login { position: absolute; left: 50%; top: 50%; translate: -50% -60%; width: 620px; padding: 40px 48px 44px; text-align: center; font-size: 24px; line-height: 1.6; } .rooms-login .btn { margin-top: 24px; font-size: 24px; }
 .note span { text-wrap: balance; }
+
+/* 排序題：按住照片放大 */
+.p-sort, .s-item img { -webkit-touch-callout: none; }
+.s-peek { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: rgba(58, 27, 12, .74); touch-action: none; user-select: none; -webkit-user-select: none; animation: peekbg .15s; }
+.s-peek-card { width: min(90vw, calc(82dvh * var(--r))); aspect-ratio: var(--r); background: #fbf7ef; padding: 9px; border-radius: 8px; box-shadow: 0 18px 44px rgba(40, 10, 0, .5); animation: pop .18s cubic-bezier(.3, 1.3, .5, 1); }
+.s-peek-card img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 3px; pointer-events: none; }
+@keyframes peekbg { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .s-peek, .s-peek-card { animation: none; } }
+@media (max-height: 760px) { .p-sort { grid-template-columns: repeat(4, 1fr); gap: 8px; } }
