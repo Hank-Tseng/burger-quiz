@@ -3,7 +3,8 @@ import { $, $$, esc, avatarImg } from './common.js';
 import { isDemo } from './db.js';
 import { makeZip } from './zip.js';
 
-const SLIDE = 7000;
+const SPEEDS = [3, 5, 7]; // 每張停留秒數，可在工具列切換
+const LONG = 7000; // 長條四格要捲完、整面牆一頁有 10 張，固定 7 秒
 const PER_PAGE = 10;
 
 export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
@@ -16,6 +17,8 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
   let cur = null;
   let page = 0;
   let paused = false;
+  let speed = 7;
+  try { const v = Number(localStorage.getItem('burgerWallSpeed')); if (SPEEDS.includes(v)) speed = v; } catch { /* 不能存就用預設 */ }
   let timer = null;
   let idle = null;
   let sharing = true;
@@ -156,7 +159,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
       const av = getAvatar(m.uid);
       $('.pw-hero', body).insertAdjacentHTML('beforeend', `<div class="pw-photo ${tall ? 'tall' : ''}" style="--r:${tilt}deg;width:${W}px;height:${H}px;--pan:-${pan}px"><img src="${p.url}" alt=""></div>`);
       $('.pw-say', body).innerHTML = `${isNew ? '<span class="pw-new">新照片</span>' : ''}<div class="pw-name">${av ? avatarImg(av) : ''}<span>${esc(m.name || '')}</span></div>${m.wish ? `<p>${esc(m.wish)}</p>` : ''}`;
-      plan(tall ? SLIDE + 4000 : SLIDE);
+      plan(tall ? LONG : speed * 1000);
       const l = shown(); // 先載下一張，切換時不會空白
       const n = fresh[0] || l[(l.indexOf(id) + 1) % l.length];
       if (n && n !== id) pic(n).catch(() => {});
@@ -180,7 +183,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
       fill(body);
     }
     fresh = [];
-    plan(9000);
+    plan(LONG);
   }
 
   /* ---------- 管理 ---------- */
@@ -249,7 +252,7 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
     bar.innerHTML = view === 'manage'
       ? B('close', '關閉照片牆') + B('share', sharing ? '暫停接收照片' : '開放接收照片') + B('zip', '打包下載', 'cheese') + B('slide', '開始投影', 'green')
       : B('close', '關閉照片牆') + B('manage', '管理') + B('zip', '打包下載') + B('qr', '拍照 QR Code') + B(view === 'slide' ? 'grid' : 'slide', view === 'slide' ? '整面牆' : '一張一張播')
-        + (view === 'slide' ? B('hide', '隱藏這張') : '') + B('pause', paused ? '繼續播放' : '暫停', 'cheese') + B('next', '下一張', 'green');
+        + (view === 'slide' ? B('hide', '隱藏這張') + B('speed', `每張 ${speed} 秒`) : '') + B('pause', paused ? '繼續播放' : '暫停', 'cheese') + B('next', '下一張', 'green');
     if (view === 'grid') $('[data-w=next]', bar).textContent = '下一頁';
   }
   function setView(v) {
@@ -273,6 +276,12 @@ export function createWall({ db, stage, toast, drawQR, getAvatar, onCount }) {
     hide: () => { if (cur) { hide(cur, true); toast('已隱藏，可以在「管理」恢復'); } },
     pause: () => { paused = !paused; renderBar(); if (paused) clearTimeout(timer); else step(1); },
     next: () => step(1),
+    speed: () => {
+      speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+      try { localStorage.setItem('burgerWallSpeed', speed); } catch { /* 不影響使用 */ }
+      renderBar();
+      if (cur && meta[cur] && meta[cur].h / meta[cur].w <= 1.6) plan(speed * 1000);
+    },
     qr: () => showQR(),
     qrclose: () => closeQR(),
   };
